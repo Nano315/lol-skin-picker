@@ -51,9 +51,18 @@ vi.mock("node:fs", () => ({
   promises: fsPromisesMock,
 }));
 
+const ipcHandlers = vi.hoisted(
+  () => new Map<string, (event: unknown, arg?: unknown) => Promise<unknown>>()
+);
 vi.mock("electron", () => ({
   app: {
     getPath: () => "/fake-userdata",
+  },
+  ipcMain: {
+    handle: (
+      channel: string,
+      fn: (event: unknown, arg?: unknown) => Promise<unknown>
+    ) => ipcHandlers.set(channel, fn),
   },
 }));
 
@@ -77,6 +86,7 @@ import {
   markOnboardingCompleted,
   resetOnboardingState,
 } from "../../main/onboardingState";
+import { registerOnboardingIpc } from "../../main/ipc/onboarding.ipc";
 
 // Use platform-correct path joining so Windows (`\`) and POSIX (`/`) both
 // match the path the source uses internally (it goes through `node:path.join`
@@ -255,6 +265,26 @@ describe("onboardingState", () => {
         exclusionToastSeen: false,
         companionCoachSeen: false,
       });
+    });
+  });
+
+  describe("onboarding:markCompleted (IPC)", () => {
+    beforeEach(() => {
+      loadSettingsMock.mockResolvedValue({});
+      registerOnboardingIpc();
+    });
+    const mark = (key: string) =>
+      ipcHandlers.get("onboarding:markCompleted")!(null, key);
+
+    it("accepts every known flag", async () => {
+      // `companionCoachSeen` was refused: its coachmark came back at each launch.
+      for (const key of Object.keys(await getOnboardingState())) {
+        await expect(mark(key)).resolves.toMatchObject({ [key]: true });
+      }
+    });
+
+    it("refuses anything else", async () => {
+      await expect(mark("isAdmin")).rejects.toThrow("Invalid key");
     });
   });
 

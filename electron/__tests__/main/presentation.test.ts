@@ -14,6 +14,7 @@ const base: PresentationInput = {
   lcuConnected: true,
   phase: "Unknown",
   companionDismissed: false,
+  mainDismissed: false,
 };
 
 const input = (over: Partial<PresentationInput> = {}): PresentationInput => ({
@@ -22,20 +23,27 @@ const input = (over: Partial<PresentationInput> = {}): PresentationInput => ({
 });
 
 describe("computePresentation", () => {
-  describe("client League ferme", () => {
-    it("masque tout, quelle que soit la phase memorisee", () => {
-      expect(computePresentation(input({ lcuConnected: false }))).toEqual({
-        main: "hidden",
-        companion: "hidden",
-      });
+  describe("client League ferme ou muet", () => {
+    it("ne touche pas a la fenetre principale quand LoL est ferme", () => {
+      // La masquer rendait l'app invisible quand on la lance avant LoL.
+      expect(
+        computePresentation(input({ lcuConnected: false, phase: "Lobby" }))
+      ).toEqual({ main: "unchanged", companion: "hidden" });
     });
 
     it("masque le sidecar meme s'il est active et qu'on etait en draft", () => {
-      const state = computePresentation(
-        input({ lcuConnected: false, companionEnabled: true, phase: "ChampSelect" })
-      );
-      expect(state.companion).toBe("hidden");
-      expect(state.main).toBe("hidden");
+      expect(
+        computePresentation(
+          input({ lcuConnected: false, companionEnabled: true, phase: "ChampSelect" })
+        )
+      ).toEqual({ main: "unchanged", companion: "hidden" });
+    });
+
+    it("ne fait pas surgir la fenetre quand LoL cesse de repondre en partie", () => {
+      expect(computePresentation(input({ phase: "Unknown" }))).toEqual({
+        main: "unchanged",
+        companion: "hidden",
+      });
     });
   });
 
@@ -96,10 +104,24 @@ describe("computePresentation", () => {
         });
       }
     );
+  });
 
-    it("montre la principale sur la phase Unknown du demarrage", () => {
-      const state = computePresentation(input({ phase: "Unknown" }));
-      expect(state.main).toBe("shown");
+  describe("croix de la fenetre principale", () => {
+    it.each(["Lobby", "ReadyCheck", "ChampSelect", "EndOfGame"])(
+      "ne la fait pas revenir a l'etape suivante (%s)",
+      (phase) => {
+        expect(
+          computePresentation(input({ phase, mainDismissed: true }))
+        ).toEqual({ main: "hidden", companion: "hidden" });
+      }
+    );
+
+    it("laisse le sidecar s'ouvrir en draft", () => {
+      expect(
+        computePresentation(
+          input({ phase: "ChampSelect", companionEnabled: true, mainDismissed: true })
+        ).companion
+      ).toBe("shown");
     });
   });
 
@@ -155,12 +177,9 @@ describe("computePresentation", () => {
       for (const companionEnabled of [true, false]) {
         for (const lcuConnected of [true, false]) {
           for (const companionDismissed of [true, false]) {
-            const state = computePresentation({
-              phase,
-              companionEnabled,
-              lcuConnected,
-              companionDismissed,
-            });
+            const state = computePresentation(
+              input({ phase, companionEnabled, lcuConnected, companionDismissed })
+            );
             expect(state.main === "shown" && state.companion === "shown").toBe(
               false
             );

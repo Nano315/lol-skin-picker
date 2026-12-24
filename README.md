@@ -60,9 +60,9 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 
 ### Quality of life
 
-- **Tray integration** — minimizes to the system tray when the client closes, restores automatically on lobby or champ select.
+- **Tray integration** — the close button keeps Skin Picker running in the system tray, so your next game still gets its roll. Click the tray icon or launch the app again to bring the window back; right-click → *Quit* to exit. Started with Windows, the app waits there until the League Client opens.
 - **Smart window lifecycle** — hides itself during `InProgress` (active game) and reappears on the post-game screen. Window position and target display are persisted across restarts.
-- **Single-instance lock** — a second launch focuses the existing window instead of spawning a duplicate.
+- **Single-instance lock** — a second launch brings the existing window back instead of spawning a duplicate.
 - **Auto-updates** via `electron-updater` and GitHub Releases — check 10 seconds after launch, then every 4 hours.
 - **Opt-in telemetry** — anonymous usage events (Aptabase) are disabled by default, gated by explicit consent, and revocable at any time from the settings panel.
 - **Robust LCU polling** — adaptive interval with exponential back-off, works even if the League Client is slow to start.

@@ -27,6 +27,8 @@ type Settings = {
   companionEnabled?: boolean;
   /** Raccourcis globaux du sidecar (actifs uniquement pendant la champ select). */
   companionHotkeysEnabled?: boolean;
+  /** La bulle "l'app tourne encore ici" a deja ete montree. */
+  trayHintSeen?: boolean;
   /** Derniere position/taille du sidecar, pour la restaurer au lancement. */
   companionBounds?: CompanionBounds;
 };
@@ -58,6 +60,7 @@ const BOOLEAN_KEYS = [
   "wardAutoRollEnabled",
   "companionEnabled",
   "companionHotkeysEnabled",
+  "trayHintSeen",
 ] as const satisfies readonly (keyof Settings)[];
 
 function coerceSettings(raw: Record<string, unknown>): Settings {

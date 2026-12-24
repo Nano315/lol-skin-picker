@@ -161,6 +161,7 @@ export class SkinsService extends EventEmitter {
   // 1. Remplacer setInterval par une boucle recursive pour eviter les chevauchements
   async start() {
     if (!this.creds || this.poller) return;
+    void this.loadAliases(); // en avance, pour les avoir a la premiere selection
     await this.initHistory();
     this.loopTick();
   }
@@ -168,8 +169,7 @@ export class SkinsService extends EventEmitter {
   private async loopTick() {
     if (!this.creds) return; // Condition d'arret
 
-    // `tick()` DOIT etre protege : il appelle notamment `ensureAliasMap()`, qui
-    // interroge CommunityDragon. Sans ce try/catch, une simple coupure reseau
+    // `tick()` DOIT etre protege. Sans ce try/catch, une simple coupure reseau
     // (ou une reponse hostile) faisait remonter le rejet hors de loopTick : le
     // `setTimeout` suivant n'etait jamais arme et la boucle s'arretait
     // DEFINITIVEMENT — l'app cessait silencieusement de detecter les champion
@@ -623,9 +623,9 @@ export class SkinsService extends EventEmitter {
     if (champ && champ !== this.currentChampion) {
       this.currentChampion = champ;
 
-      await ensureAliasMap();
       const alias = getChampionAlias(champ);
       logger.info(`[Skins] Champion detecte: ${alias} (${champ})`);
+      if (!alias) void this.loadAliases();
 
       // nouvelle game / nouveau champion => on repart a zero côte selection
       this.championLocked = false;
@@ -644,6 +644,46 @@ export class SkinsService extends EventEmitter {
         // Si on est en WebSocket, on verifie juste la coherence de temps en temps
         await this.updateManualSelection();
     }
+  }
+
+  /**
+   * Les noms de champions viennent de CommunityDragon et ne servent qu'a
+   * l'affichage. Ils ne retardent donc jamais le tirage : s'ils manquent, la
+   * selection repart vers l'ecran quand ils arrivent.
+   */
+  private async loadAliases() {
+    try {
+      await ensureAliasMap();
+      if (this.currentChampion) this.emit("selection", this.getSelection());
+    } catch (err) {
+      logger.warn(
+        `[Skins] Noms de champions indisponibles: ${
+          err instanceof Error ? err.message : String(err)
+        }`
+      );
+    }
+  }
+
+  /**
+   * Suit les etapes de LoL. Une selection terminee est oubliee, pour que la
+   * suivante donne un tirage meme avec le meme champion.
+   */
+  onPhase(phase: string) {
+    if (phase === "ChampSelect") {
+      // Efface a l'ecran le skin de la partie precedente. Pas plus tot : en
+      // room, un joueur sans champion bloque la combinaison des autres.
+      this.emit("selection", this.getSelection());
+      return;
+    }
+    // "GameStart" : l'historique lira la selection a "InProgress".
+    // "Unknown" : LoL n'a pas repondu, la selection continue peut-etre.
+    if (phase === "GameStart" || phase === "Unknown") return;
+
+    this.currentChampion = 0;
+    this.lastAppliedChampion = 0;
+    this.championLocked = false;
+    this.selectedSkinId = 0;
+    this.selectedChromaId = 0;
   }
 
   private async fetchSummonerId() {
@@ -719,8 +759,6 @@ export class SkinsService extends EventEmitter {
     if (!this.creds || this.summonerId === null || !this.currentChampion)
       return;
     try {
-      await ensureAliasMap();
-
       const { protocol, port, password } = this.creds;
       const base = `${protocol}://127.0.0.1:${port}`;
       const headers = {
@@ -947,7 +985,9 @@ export class SkinsService extends EventEmitter {
       const [selectionData, sessionData] = await Promise.all([
         lcuFetch(`${base}/lol-champ-select/v1/session/my-selection`, {
           headers: { Authorization: `Basic ${auth}` },
-        }).then((r) => r.json() as Promise<SelectionRes>),
+        }).then((r) =>
+          r.ok ? (r.json() as Promise<SelectionRes>) : Promise.resolve(null)
+        ),
         lcuFetch(`${base}/lol-champ-select/v1/session`, {
           headers: { Authorization: `Basic ${auth}` },
         }).then((r) =>
@@ -959,6 +999,10 @@ export class SkinsService extends EventEmitter {
 
       // --- 1) Lock state (Backup check) ---
       this.processSessionData(sessionData);
+
+      // Selection terminee : LoL repond 404. Le lire comme "aucun skin"
+      // effacait le skin joue juste avant son ajout a l'historique.
+      if (!selectionData) return;
 
       // --- 2) Recalcul complet skin/chroma a partir de selectedSkinId ---
       const selId = selectionData.selectedSkinId ?? 0;

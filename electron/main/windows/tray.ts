@@ -388,8 +388,9 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
     w.hide();
   };
 
-  // Clic / double-clic sur l'icone du tray : bascule d'apres l'etat reel de
-  // la fenetre.
+  // Clic sur l'icone du tray : bascule d'apres l'etat reel de la fenetre. Pas
+  // d'ecoute de "double-click" : Windows envoie d'abord un "click", la seconde
+  // bascule annulerait la premiere.
   const toggleWindow = () => {
     if (isWindowShown()) hideWindow();
     else showWindow();
@@ -562,7 +563,6 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
   };
 
   tray.on("click", toggleWindow);
-  tray.on("double-click", toggleWindow);
   refreshTrayMenu();
 
   // Le menu etait construit une seule fois, au demarrage : son libelle restait
@@ -577,6 +577,15 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
     win.on("minimize", refreshTrayMenu);
     win.on("restore", refreshTrayMenu);
   }
+}
+
+/** Premiere fermeture par la croix : dire que l'app tourne encore, et comment la quitter. */
+export function showTrayHint(): void {
+  tray?.displayBalloon({
+    title: "LoL Skin Picker",
+    content:
+      "Skin Picker is still running here. Right-click, then Quit, to close it.",
+  });
 }
 
 /**

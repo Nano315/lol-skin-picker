@@ -1,6 +1,7 @@
 import { app, ipcMain, shell } from "electron";
 import path from "node:path";
 import { loadSettings, saveSettings } from "../settings";
+import { setOpenAtLogin } from "../openAtLogin";
 import { track } from "../telemetry";
 import type { ReadyCheckService } from "../../services/readyCheck.service";
 import { isAllowedExternalUrl } from "../../utils/urlSafety";
@@ -32,10 +33,7 @@ export function registerMiscIpc(readyCheck: ReadyCheckService) {
   });
 
   ipcMain.handle("set-open-at-login", async (_e, openAtLogin: boolean) => {
-    app.setLoginItemSettings({
-      openAtLogin,
-      path: app.getPath("exe"), // Important pour Windows
-    });
+    setOpenAtLogin(openAtLogin);
 
     const settings = await loadSettings();
     settings.openAtLogin = openAtLogin;

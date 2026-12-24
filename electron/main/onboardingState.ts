@@ -59,6 +59,11 @@ const DEFAULT_STATE: OnboardingState = {
   companionCoachSeen: false,
 };
 
+/** Every key the renderer may mark. Derived, so a new flag can't be forgotten. */
+export const ONBOARDING_KEYS: ReadonlySet<string> = new Set(
+  Object.keys(DEFAULT_STATE)
+);
+
 /**
  * Resolved lazily, NOT at module load time. In dev, `app.setPath("userData",
  * ...lol-skin-picker-dev)` runs in `electron/main/app.ts` AFTER all imports

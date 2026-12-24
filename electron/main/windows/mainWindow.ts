@@ -69,12 +69,5 @@ export async function createMainWindow() {
     win?.webContents.send("window:maximize-change", false);
   });
 
-  win.once("ready-to-show", () => {
-    if (win) {
-      win.maximize(); // Maximise la fenetre (plein ecran fenetre)
-      win.show();
-    }
-  });
-
   return win;
 }

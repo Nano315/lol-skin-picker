@@ -54,8 +54,9 @@ class SkinLineService {
   private initPromise: Promise<void> | null = null;
 
   /**
-   * Initialize the service - loads from cache or fetches from CDragon
-   * Called once at app startup
+   * Initialize the service - loads from cache or fetches from CDragon.
+   * Resolves as soon as there is something to answer with: an expired cache is
+   * used right away and refreshed in the background.
    */
   async initialize(): Promise<void> {
     // Prevent multiple concurrent initializations
@@ -74,31 +75,33 @@ class SkinLineService {
     logger.info("[SkinLineService] Initializing...");
 
     // Try to load from cache first
-    const cached = await this.loadCache();
+    this.cache = await this.loadCache();
+    this.initialized = true;
 
-    if (cached && this.isCacheValid(cached)) {
+    if (!this.cache) {
+      logger.info("[SkinLineService] Cache miss - fetching from CDragon");
+      await this.refresh();
+    } else if (this.isCacheValid(this.cache)) {
       logger.info("[SkinLineService] Cache hit - using cached data");
-      this.cache = cached;
-      this.initialized = true;
-      return;
+    } else {
+      logger.info("[SkinLineService] Cache expired - using it while refreshing");
+      void this.refresh();
     }
+  }
 
-    logger.info("[SkinLineService] Cache miss or expired - fetching from CDragon");
-
-    // Try to fetch fresh data
+  /** Never rejects: keeps whatever cache is there when CDragon is unreachable. */
+  private async refresh(): Promise<void> {
     try {
       await this.fetchAndBuildCache();
       logger.info(
         `[SkinLineService] Fetch successful - ${this.cache?.skinLines.length ?? 0} skin lines, ${Object.keys(this.cache?.skinToLineMap ?? {}).length} skin mappings`
       );
     } catch (error) {
-      // Fallback to stale cache if available
-      if (cached) {
+      if (this.cache) {
         logger.warn(
           "[SkinLineService] CDragon fetch failed, falling back to stale cache",
           error
         );
-        this.cache = cached;
       } else {
         logger.error(
           "[SkinLineService] CDragon fetch failed and no cache available",
@@ -112,8 +115,6 @@ class SkinLineService {
         };
       }
     }
-
-    this.initialized = true;
   }
 
   /**
@@ -210,17 +211,12 @@ class SkinLineService {
     url: string,
     timeoutMs: number
   ): Promise<Response> {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-    try {
-      const response = await fetch(url, {
-        signal: controller.signal as AbortSignal,
-      });
-      return response as unknown as Response;
-    } finally {
-      clearTimeout(timeoutId);
-    }
+    // Couvre aussi la lecture du corps : un telechargement interrompu a
+    // mi-chemin laisserait `initialize()` en attente pour toujours.
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return response as unknown as Response;
   }
 
   private async fetchSkinLines(): Promise<CDragonSkinLine[]> {

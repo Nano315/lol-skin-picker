@@ -230,7 +230,13 @@ export class ChampionLibraryService {
         }
       }
 
-      await ensureAliasMap();
+      // Le LCU donne deja l'alias. CommunityDragon n'est qu'un repli : sa panne
+      // ne doit ni vider ni retarder la Library.
+      if (championsRaw.some((c) => !c.alias)) {
+        await ensureAliasMap().catch((err) =>
+          logger.warn("[ChampionLibrary] CommunityDragon indisponible", err)
+        );
+      }
 
       const owned: OwnedChampion[] = [];
       for (const c of championsRaw) {

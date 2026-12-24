@@ -25,10 +25,16 @@ export type PresentationInput = {
    * Remis a zero des que la phase quitte la champ select.
    */
   companionDismissed: boolean;
+  /**
+   * L'utilisateur a ferme la fenetre principale avec la croix. Remis a zero
+   * quand il la redemande (icone du tray, raccourci relance).
+   */
+  mainDismissed: boolean;
 };
 
 export type PresentationState = {
-  main: WindowVisibility;
+  /** "unchanged" : on la laisse telle que l'utilisateur l'a laissee. */
+  main: WindowVisibility | "unchanged";
   companion: WindowVisibility;
 };
 
@@ -51,9 +57,14 @@ const HIDDEN: PresentationState = {
 export function computePresentation(
   input: PresentationInput
 ): PresentationState {
-  // Client ferme : plus rien a piloter, on efface tout. C'est aussi ce qui
-  // garantit qu'un sidecar ne survit pas a la fermeture du client.
-  if (!input.lcuConnected) return HIDDEN;
+  // Client ferme, ou qui n'a pas (encore) donne sa phase : on ne sait pas ce
+  // que fait le joueur. Le sidecar ne survit pas a la fermeture du client, mais
+  // la fenetre principale ne bouge pas. La masquer rendait l'app invisible
+  // quand on la lance avant LoL ; l'afficher la ferait surgir en pleine partie
+  // au moindre hoquet du client.
+  if (!input.lcuConnected || input.phase === "Unknown") {
+    return { main: "unchanged", companion: "hidden" };
+  }
 
   // En partie : tout disparait. Cette regle passe AVANT celle du sidecar,
   // sinon un `companionEnabled` suffirait a laisser une fenetre par-dessus le
@@ -73,7 +84,11 @@ export function computePresentation(
     return { main: "hidden", companion: "shown" };
   }
 
-  // Tout le reste (lobby, matchmaking, fin de partie, phase inconnue au
-  // demarrage) : comportement historique, la fenetre principale en grand.
+  // Croix de la fenetre principale : l'app travaille pres de l'horloge, et une
+  // nouvelle etape de LoL ne doit pas la faire revenir.
+  if (input.mainDismissed) return HIDDEN;
+
+  // Tout le reste (lobby, matchmaking, fin de partie) : comportement
+  // historique, la fenetre principale en grand.
   return { main: "shown", companion: "hidden" };
 }

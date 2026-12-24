@@ -16,12 +16,16 @@ export function registerLcuIpc(lcu: LcuWatcher) {
     return lcu.getFriends();
   });
 
-  // Skin Lines (Story 6.1)
-  ipcMain.handle("lcu:getSkinLine", (_event, skinId: number) => {
+  // Skin Lines (Story 6.1). `initialize()` ne fait attendre que le tout premier
+  // telechargement : repondre "aucune gamme" avant sa fin priverait la room de
+  // ses themes.
+  ipcMain.handle("lcu:getSkinLine", async (_event, skinId: number) => {
+    await skinLineService.initialize();
     return skinLineService.getSkinLine(skinId);
   });
 
-  ipcMain.handle("lcu:getSkinLines", () => {
+  ipcMain.handle("lcu:getSkinLines", async () => {
+    await skinLineService.initialize();
     return skinLineService.getSkinLines();
   });
 

@@ -1,4 +1,4 @@
-import { app, Menu, screen } from "electron";
+import { app, Menu, screen, type BrowserWindow } from "electron";
 
 import {
   LcuWatcher,
@@ -14,7 +14,10 @@ import { skinLineService } from "../services/skinLineService";
 import { logger } from "../logger";
 
 import { createMainWindow, getMainWindow } from "./windows/mainWindow";
-import { computePresentation } from "./windows/presentation";
+import {
+  computePresentation,
+  type PresentationState,
+} from "./windows/presentation";
 import { hardenWebContents } from "./windows/harden";
 import { broadcast } from "./windows/broadcast";
 import {
@@ -41,9 +44,11 @@ import {
 import { registerAllIpc } from "./ipc";
 import {
   setupTray,
+  showTrayHint,
   updaterHooks,
   checkForUpdates as checkForUpdatesPinned,
 } from "./windows/tray";
+import { setOpenAtLogin, startedHidden } from "./openAtLogin";
 import { loadSettings, saveSettings } from "./settings";
 import { initTelemetry, track } from "./telemetry";
 import path from "node:path";
@@ -74,6 +79,12 @@ const wards = new WardsService();
 
 // AUTO-UPDATE: Interval reference for cleanup on quit
 let updateCheckInterval: NodeJS.Timeout | null = null;
+
+/** L'app est en train de quitter : la croix ne doit plus etre annulee. */
+let quitting = false;
+
+/** Fenetre principale rangee par la croix (cf. `computePresentation`). */
+let mainDismissed = false;
 
 /**
  * Action de raccourci -> methode du service. Une table plutot qu'une cascade de
@@ -116,13 +127,14 @@ onCompanionDismissalChange(applyPresentation);
  * regle etait recopiee dans les handlers `status` et `phase`, avec des
  * conditions legerement differentes des deux cotes.
  */
-function applyPresentation() {
+function applyPresentation(): PresentationState {
   const prefs = getCompanionPrefs();
   const target = computePresentation({
     companionEnabled: prefs.enabled,
     lcuConnected: lcu.isConnected(),
     phase: gameflow.phase,
     companionDismissed: isCompanionDismissed(),
+    mainDismissed,
   });
 
   // Le sidecar d'abord : en champ select il remplace la fenetre principale, et
@@ -142,21 +154,26 @@ function applyPresentation() {
   setHotkeysActive(target.companion === "shown" && prefs.hotkeysEnabled);
 
   const win = getMainWindow();
-  if (!win || win.isDestroyed()) return;
+  if (!win || win.isDestroyed()) return target;
 
   if (target.main === "shown") {
-    if (win.isMinimized()) win.restore();
-    if (!win.isVisible()) {
-      logger.info(`[App] Fenetre principale affichee (phase=${gameflow.phase})`);
-      win.show();
-    }
-    if (!win.isMaximized()) win.maximize();
-  } else if (win.isVisible()) {
+    revealMainWindow(win);
+  } else if (target.main === "hidden" && win.isVisible()) {
     logger.info(`[App] Fenetre principale masquee (phase=${gameflow.phase})`);
     win.hide();
   }
+  return target;
 }
 
+/** Rend la fenetre visible et maximisee, quel que soit son etat de depart. */
+function revealMainWindow(win: BrowserWindow) {
+  if (win.isMinimized()) win.restore();
+  if (!win.isVisible()) {
+    logger.info(`[App] Fenetre principale affichee (phase=${gameflow.phase})`);
+    win.show();
+  }
+  if (!win.isMaximized()) win.maximize();
+}
 
 async function createWindowWithPrefs() {
   // positionnement restaure
@@ -175,31 +192,51 @@ async function createWindowWithPrefs() {
   const { x, y } = targetDisplay.bounds;
   w.setPosition(x, y);
 
-  // On force le maximize mnt (avant le ready-to-show qui le fera aussi, double sureté)
-  // et SURTOUT on ne reset pas les bounds a 900x645
-  if (!w.isVisible()) {
-     // w.maximize() ici pourrait être prématuré si ready-to-show n'a pas fire,
-     // mais mainWindow.ts s'occupe du maximize au ready-to-show.
-     // L'important est de NE PAS appeler setBounds avec une taille fixe ici.
-  }
-
   Menu.setApplicationMenu(null);
   setupTray(getMainWindow);
 
   // persist ecran courant (debounce leger)
   let moveTimer: NodeJS.Timeout | null = null;
+  let trayHintSeen = settings.trayHintSeen ?? false;
   const persist = () => {
     const current = getMainWindow();
     if (!current) return;
     const d = screen.getDisplayMatching(current.getBounds());
-    saveSettings({ displayId: d.id }).catch(() => {});
+    // Les deux valeurs en une ecriture : la croix les change en meme temps, et
+    // deux `saveSettings` simultanes s'ecraseraient.
+    saveSettings({ displayId: d.id, trayHintSeen }).catch(() => {});
   };
   w.on("move", () => {
     if (moveTimer) clearTimeout(moveTimer);
     moveTimer = setTimeout(persist, 300);
   });
-  w.on("close", persist);
   w.on("hide", persist);
+
+  // La croix range l'app pres de l'horloge : le tirage doit encore avoir lieu a
+  // la partie suivante. Seuls "Quit" et l'installation d'une mise a jour
+  // ferment vraiment.
+  w.on("close", (event) => {
+    if (quitting) return persist();
+    event.preventDefault();
+    mainDismissed = true;
+    if (!trayHintSeen) {
+      trayHintSeen = true;
+      showTrayHint();
+    }
+    w.hide();
+  });
+  w.on("show", () => {
+    mainDismissed = false;
+  });
+
+  if (startedHidden) {
+    logger.info("[App] Lancee par Windows : la fenetre attend l'ouverture de LoL");
+    return;
+  }
+  logger.info("[App] Fenetre principale affichee (demarrage)");
+  // Dans cet ordre, sinon elle apparait en petit avant de s'agrandir.
+  w.maximize();
+  w.show();
 }
 
 function wireDomainEvents() {
@@ -232,10 +269,9 @@ function wireDomainEvents() {
       wards.setCreds(null);
     }
 
-    // Une seule source de verite pour la visibilite, dans les deux branches.
-    // Au passage, demarrer l'app alors qu'une partie tourne deja n'affiche plus
-    // la fenetre pour la masquer aussitot : la phase est prise en compte des
-    // le premier calcul.
+    // Une seule source de verite pour la visibilite, dans les deux branches. A
+    // la connexion, la phase est encore inconnue : la fenetre principale ne
+    // bouge qu'a la premiere phase lue.
     applyPresentation();
   });
 
@@ -268,6 +304,8 @@ function wireDomainEvents() {
           logger.warn("[Skins] commitSelectionToHistory failed", err)
         );
     }
+    // Apres le commit, qui lit la selection que `onPhase` oublie.
+    skins.onPhase(phase);
 
     // La croix du sidecar ne vaut que pour la draft en cours : des qu'on en
     // sort, elle est oubliee. A faire AVANT `applyPresentation`, qui la lit.
@@ -296,18 +334,23 @@ if (!gotTheLock) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    // Passe par la machine a etats plutot que de refaire show/maximize a la
-    // main : relancer l'app pendant une draft ne doit pas faire surgir la
-    // fenetre principale maximisee par-dessus le sidecar.
-    applyPresentation();
-    getMainWindow()?.focus();
+    // Relancer le raccourci ramene la fenetre, meme rangee par la croix ou avec
+    // LoL ferme. La machine a etats garde le dernier mot : en partie, ou
+    // pendant une draft avec le sidecar, elle ne doit pas surgir maximisee.
+    mainDismissed = false;
+    const { main } = applyPresentation();
+    const win = getMainWindow();
+    if (!win || win.isDestroyed() || main === "hidden") return;
+    revealMainWindow(win);
+    win.focus();
   });
 
   app.whenReady().then(async () => {
     logger.info("[App] Application prete, initialisation des services");
 
-    // Initialize skin line service (Story 6.1) - fetches CDragon data if cache expired
-    await skinLineService.initialize();
+    // Initialize skin line service (Story 6.1) - fetches CDragon data if cache expired.
+    // Non attendu : la fenetre doit s'ouvrir meme quand CommunityDragon ne repond pas.
+    void skinLineService.initialize();
 
     // Restore the persisted auto-accept preference before any phase event fires.
     const persistedSettings = await loadSettings();
@@ -341,10 +384,7 @@ if (!gotTheLock) {
       logger.debug("[App] Dev build: skip openAtLogin OS sync");
     } else {
       const openAtLoginPref = persistedSettings.openAtLogin ?? true;
-      app.setLoginItemSettings({
-        openAtLogin: openAtLoginPref,
-        path: app.getPath("exe"),
-      });
+      setOpenAtLogin(openAtLoginPref);
       if (persistedSettings.openAtLogin === undefined) {
         await saveSettings({ openAtLogin: openAtLoginPref });
       }
@@ -395,6 +435,7 @@ if (!gotTheLock) {
 
 // AUTO-UPDATE: Cleanup interval on quit
 app.on("before-quit", () => {
+  quitting = true;
   if (updateCheckInterval) {
     clearInterval(updateCheckInterval);
     updateCheckInterval = null;

@@ -172,6 +172,11 @@ describe("tray Show/Hide App", () => {
     expect(currentToggleItem().label).toBe("Show App");
   });
 
+  it("n'ecoute pas le double-clic, qui rebasculerait aussitot la fenetre", () => {
+    setupTray(() => makeWindow() as unknown as Electron.BrowserWindow);
+    expect([...state.trayHandlers.keys()]).toEqual(["click"]);
+  });
+
   it("garde l'action figee avec le libelle si la fenetre se masque seule", () => {
     const win = makeWindow({ visible: true });
     setupTray(() => win as unknown as Electron.BrowserWindow);

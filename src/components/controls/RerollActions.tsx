@@ -6,6 +6,22 @@ import { useRerollAction } from "@/features/hooks/useRerollAction";
 import { cn } from "@/lib/utils";
 import type { OwnedSkin, Selection, ConnectionStatus } from "@/features/types";
 
+/**
+ * Le focus vient-il de la touche Tab ? Un bouton clique a la souris le garde
+ * aussi, mais son proprietaire attend toujours d'Espace qu'il relance. Suivi
+ * des le chargement du module : ce clic peut preceder de loin la selection
+ * (onglet, barre de titre).
+ */
+let focusFromTab = false;
+window.addEventListener("pointerdown", () => (focusFromTab = false), true);
+window.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key === "Tab") focusFromTab = true;
+  },
+  true
+);
+
 type RerollActionsProps = {
   phase: string;
   status: ConnectionStatus;
@@ -93,7 +109,9 @@ export default function RerollActions({
 
   // Raccourcis clavier. On ignore les events quand un input/textarea est
   // focus, ou quand l'utilisateur tient un modifier (Cmd/Ctrl/Alt) —
-  // on ne veut pas intercepter Ctrl+S, Alt+Space, etc.
+  // on ne veut pas intercepter Ctrl+S, Alt+Space, etc. Idem derriere une
+  // fenetre modale, et pour Espace sur un bouton atteint avec Tab : la touche
+  // doit l'activer.
   useEffect(() => {
     function isEditableTarget(target: EventTarget | null) {
       if (!(target instanceof HTMLElement)) return false;
@@ -108,8 +126,15 @@ export default function RerollActions({
       if (!canInteract) return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       if (isEditableTarget(e.target)) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
 
       if (e.code === "Space") {
+        if (
+          focusFromTab &&
+          e.target instanceof Element &&
+          e.target.closest("button, a")
+        )
+          return;
         e.preventDefault();
         void runAction("both");
       } else if (e.code === "KeyS") {

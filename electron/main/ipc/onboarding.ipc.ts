@@ -1,22 +1,12 @@
 import { ipcMain } from "electron";
 import {
+  ONBOARDING_KEYS,
   getOnboardingState,
   markOnboardingCompleted,
   resetOnboardingState,
   type OnboardingKey,
   type OnboardingState,
 } from "../onboardingState";
-
-// Keep the allow-list explicit so a malicious renderer (compromised or
-// pre-release dev builds) can't flip arbitrary keys.
-const VALID_KEYS: ReadonlySet<OnboardingKey> = new Set([
-  "welcomeCompleted",
-  "consentRecorded",
-  "rerollCoachSeen",
-  "matchLockCoachSeen",
-  "synergyCoachSeen",
-  "exclusionToastSeen",
-]);
 
 export function registerOnboardingIpc() {
   ipcMain.handle("onboarding:getState", async (): Promise<OnboardingState> => {
@@ -26,7 +16,9 @@ export function registerOnboardingIpc() {
   ipcMain.handle(
     "onboarding:markCompleted",
     async (_e, key: unknown): Promise<OnboardingState> => {
-      if (typeof key !== "string" || !VALID_KEYS.has(key as OnboardingKey)) {
+      // Allow-list, so a malicious renderer (compromised or pre-release dev
+      // builds) can't flip arbitrary keys.
+      if (typeof key !== "string" || !ONBOARDING_KEYS.has(key)) {
         throw new Error(`[onboarding] Invalid key: ${String(key)}`);
       }
       return markOnboardingCompleted(key as OnboardingKey);
