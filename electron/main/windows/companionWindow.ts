@@ -2,8 +2,9 @@ import { BrowserWindow, app, screen } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { logger } from "../../logger";
+import { isReachable } from "./bounds";
 import { getDevServerUrl } from "./harden";
-import { loadSettings, saveSettings, type CompanionBounds } from "../settings";
+import { loadSettings, saveSettings, type WindowBounds } from "../settings";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -71,7 +72,7 @@ function getPreloadPath() {
  * principal, centree verticalement. C'est l'emplacement libre a cote d'un
  * client League fenetre 1280x720 centre sur un 1920x1080.
  */
-function defaultBounds(): CompanionBounds {
+function defaultBounds(): WindowBounds {
   const { workArea } = screen.getPrimaryDisplay();
   const height = Math.min(DEFAULT_HEIGHT, workArea.height);
   return {
@@ -82,26 +83,7 @@ function defaultBounds(): CompanionBounds {
   };
 }
 
-/**
- * Une position persistee peut pointer vers un ecran debranche depuis, ou vers
- * une zone devenue hors champ. Sans ce controle la fenetre se rouvrirait
- * invisible, sans moyen de la recuperer autrement qu'en editant settings.json.
- */
-function isReachable(bounds: CompanionBounds): boolean {
-  return screen.getAllDisplays().some(({ workArea }) => {
-    const overlapX =
-      Math.min(bounds.x + bounds.width, workArea.x + workArea.width) -
-      Math.max(bounds.x, workArea.x);
-    const overlapY =
-      Math.min(bounds.y + bounds.height, workArea.y + workArea.height) -
-      Math.max(bounds.y, workArea.y);
-    // Il faut qu'une portion attrapable a la souris reste visible, pas juste
-    // un pixel de coin.
-    return overlapX >= 80 && overlapY >= 40;
-  });
-}
-
-function clampSize(bounds: CompanionBounds): CompanionBounds {
+function clampSize(bounds: WindowBounds): WindowBounds {
   return {
     ...bounds,
     width: Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, bounds.width)),
@@ -109,7 +91,7 @@ function clampSize(bounds: CompanionBounds): CompanionBounds {
   };
 }
 
-async function resolveStartBounds(): Promise<CompanionBounds> {
+async function resolveStartBounds(): Promise<WindowBounds> {
   const settings = await loadSettings();
   const stored = settings.companionBounds;
   if (!stored) return defaultBounds();

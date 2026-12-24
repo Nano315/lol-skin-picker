@@ -9,14 +9,15 @@ import {
   safeParseObject,
 } from "../utils/jsonGuards";
 
-export type CompanionBounds = {
+export type WindowBounds = {
   x: number;
   y: number;
   width: number;
   height: number;
 };
 
-type Settings = {
+export type Settings = {
+  /** Remplace par `mainBounds`, encore lu tant que celui-ci n'existe pas. */
   displayId?: number;
   openAtLogin?: boolean;
   telemetryEnabled?: boolean;
@@ -30,7 +31,10 @@ type Settings = {
   /** La bulle "l'app tourne encore ici" a deja ete montree. */
   trayHintSeen?: boolean;
   /** Derniere position/taille du sidecar, pour la restaurer au lancement. */
-  companionBounds?: CompanionBounds;
+  companionBounds?: WindowBounds;
+  /** Idem pour la fenetre principale, hors agrandissement. */
+  mainBounds?: WindowBounds;
+  mainMaximized?: boolean;
 };
 
 /**
@@ -61,6 +65,7 @@ const BOOLEAN_KEYS = [
   "companionEnabled",
   "companionHotkeysEnabled",
   "trayHintSeen",
+  "mainMaximized",
 ] as const satisfies readonly (keyof Settings)[];
 
 function coerceSettings(raw: Record<string, unknown>): Settings {
@@ -71,22 +76,24 @@ function coerceSettings(raw: Record<string, unknown>): Settings {
   for (const key of BOOLEAN_KEYS) {
     if (isBoolean(raw[key])) out[key] = raw[key];
   }
-  const bounds = coerceCompanionBounds(raw.companionBounds);
-  if (bounds) out.companionBounds = bounds;
+  for (const key of ["companionBounds", "mainBounds"] as const) {
+    const bounds = coerceBounds(raw[key]);
+    if (bounds) out[key] = bounds;
+  }
   return out;
 }
 
 /**
- * Un `companionBounds` corrompu (edition manuelle, disque a moitie ecrit)
+ * Des bornes corrompues (edition manuelle, disque a moitie ecrit)
  * produirait une fenetre de taille NaN ou hors ecran, donc invisible et
  * impossible a recuperer sans supprimer settings.json. On rejette en bloc
  * plutot que de coercer champ par champ : mieux vaut retomber sur la position
  * par defaut.
  */
-function coerceCompanionBounds(raw: unknown): CompanionBounds | null {
+function coerceBounds(raw: unknown): WindowBounds | null {
   if (!isPlainObject(raw)) return null;
   const keys = ["x", "y", "width", "height"] as const;
-  const out = {} as CompanionBounds;
+  const out = {} as WindowBounds;
   for (const key of keys) {
     const value = raw[key];
     if (!isFiniteNumber(value)) return null;

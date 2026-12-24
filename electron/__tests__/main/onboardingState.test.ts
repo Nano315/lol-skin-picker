@@ -120,7 +120,6 @@ describe("onboardingState", () => {
         welcomeCompleted: false,
         consentRecorded: false,
         rerollCoachSeen: false,
-        matchLockCoachSeen: false,
         synergyCoachSeen: false,
         exclusionToastSeen: false,
         companionCoachSeen: false,
@@ -151,7 +150,6 @@ describe("onboardingState", () => {
       loadSettingsMock.mockResolvedValue({});
       const state = await getOnboardingState();
       expect(state.rerollCoachSeen).toBe(false);
-      expect(state.matchLockCoachSeen).toBe(false);
       expect(state.synergyCoachSeen).toBe(false);
       expect(state.exclusionToastSeen).toBe(false);
     });
@@ -170,7 +168,6 @@ describe("onboardingState", () => {
         welcomeCompleted: true,
         consentRecorded: true,
         rerollCoachSeen: false,
-        matchLockCoachSeen: false,
         synergyCoachSeen: false,
         exclusionToastSeen: false,
         companionCoachSeen: false,
@@ -197,7 +194,6 @@ describe("onboardingState", () => {
           welcomeCompleted: true,
           consentRecorded: true,
           rerollCoachSeen: true,
-          matchLockCoachSeen: true,
           synergyCoachSeen: true,
           exclusionToastSeen: true,
         })
@@ -208,7 +204,6 @@ describe("onboardingState", () => {
         welcomeCompleted: true,
         consentRecorded: true,
         rerollCoachSeen: true,
-        matchLockCoachSeen: true,
         synergyCoachSeen: true,
         exclusionToastSeen: true,
         companionCoachSeen: false,
@@ -223,7 +218,6 @@ describe("onboardingState", () => {
         welcomeCompleted: false,
         consentRecorded: false,
         rerollCoachSeen: false,
-        matchLockCoachSeen: false,
         synergyCoachSeen: false,
         exclusionToastSeen: false,
         companionCoachSeen: false,
@@ -260,7 +254,6 @@ describe("onboardingState", () => {
         welcomeCompleted: true,
         consentRecorded: true,
         rerollCoachSeen: false,
-        matchLockCoachSeen: false,
         synergyCoachSeen: false,
         exclusionToastSeen: false,
         companionCoachSeen: false,
@@ -310,7 +303,6 @@ describe("onboardingState", () => {
         welcomeCompleted: false,
         consentRecorded: false,
         rerollCoachSeen: false,
-        matchLockCoachSeen: false,
         synergyCoachSeen: false,
         exclusionToastSeen: false,
         companionCoachSeen: false,
@@ -323,13 +315,11 @@ describe("onboardingState", () => {
       // after a Replay — even if the user has seen them once.
       loadSettingsMock.mockResolvedValue({});
       await markOnboardingCompleted("rerollCoachSeen");
-      await markOnboardingCompleted("matchLockCoachSeen");
       await markOnboardingCompleted("synergyCoachSeen");
       await markOnboardingCompleted("exclusionToastSeen");
       await markOnboardingCompleted("companionCoachSeen");
       const reset = await resetOnboardingState();
       expect(reset.rerollCoachSeen).toBe(false);
-      expect(reset.matchLockCoachSeen).toBe(false);
       expect(reset.synergyCoachSeen).toBe(false);
       expect(reset.exclusionToastSeen).toBe(false);
       expect(reset.companionCoachSeen).toBe(false);

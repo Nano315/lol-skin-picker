@@ -32,10 +32,11 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 
 - **Auto-roll on lock-in** — the moment you lock a champion, Skin Picker picks a random skin and chroma from what you own and applies it via the LCU.
 - **Auto-roll ward skins** *(new, opt-in)* — when enabled in *Settings → Match & Reroll*, a random ward skin from your inventory is silently applied each time you lock a champion (never the one you already have equipped, no UI noise). Respects *Keep this skin*.
-- **Manual re-roll** — dedicated *Reroll Skin* and *Reroll Chroma* buttons, usable at any point in champ select.
+- **Manual re-roll** — *Reroll* (`Space`), *Skin only* (`S`) and *Chroma* (`C`), usable at any point in champ select.
+- **One sentence tells you where you stand** — *Rolling…*, *Applied in League*, *You only own the base skin*, or why League refused the change, with a *Try again* button.
 - **History-aware picks** — each champion keeps a rolling window of recent rolls (configurable, default 5) so the same skin doesn't come back two games in a row.
 - **Library** — browse every owned champion (mastery / A–Z / skin-count sort, fuzzy search), drill down to per-skin and per-chroma include/exclude. Excluded entries never come up in random rolls; restrict a champion to a single skin and the random will lock onto it. Persists across sessions.
-- **Keep this skin** *(new)* — a floating widget (bottom-left or bottom-right, configurable in *Settings → Quick Controls*) that holds your skin for a single game. While active: no auto-roll, no re-roll, and the owner of any premade you join cannot override your skin. Auto-resets at the end of each played game (a champ-select dodge does **not** disarm it).
+- **Keep this skin** — a button next to *Reroll* that holds your skin for a single game. While active: no auto-roll, no re-roll, and the owner of any premade you join cannot override your skin. Auto-resets at the end of each played game (a champ-select dodge does **not** disarm it).
 - **Dynamic theming** — borders, glows and ambient animations adapt to the dominant color of whatever chroma is currently equipped.
 - **Animated mascots layer** — Meeps, Poros and Lulu floating in parallax behind the UI.
 
@@ -58,7 +59,7 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 ### Quality of life
 
 - **Tray integration** — the close button keeps Skin Picker running in the system tray, so your next game still gets its roll. Click the tray icon or launch the app again to bring the window back; right-click → *Quit* to exit. Started with Windows, the app waits there until the League Client opens.
-- **Smart window lifecycle** — hides itself during `InProgress` (active game) and reappears on the post-game screen. Window position and target display are persisted across restarts.
+- **Smart window lifecycle** — hides itself during `InProgress` (active game) and comes back afterwards without taking the focus, at the size and place you left it, across restarts too. A window you minimized or closed stays that way.
 - **Single-instance lock** — a second launch brings the existing window back instead of spawning a duplicate.
 - **Auto-updates** via `electron-updater` and GitHub Releases — check 10 seconds after launch, then every 4 hours.
 - **Opt-in telemetry** — anonymous usage events (Aptabase) are disabled by default, gated by explicit consent, and revocable at any time from the settings panel.
@@ -68,12 +69,13 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 
 ## Interface
 
-The home screen is a responsive Bento-style grid:
+In champ select, the *Solo* tab fits without scrolling, down to a 900 × 540 window:
 
-1. **Preview card** — full-size splash art of the current skin/chroma with a glow tinted from the chroma's dominant color.
-2. **Details card** — live LCU state: gameflow phase, champion name, active skin and chroma names.
-3. **Actions card** — context-aware controls. Reroll buttons in solo mode, group synergy controls in a room.
-4. **Premade tab** — see your team, copy the invite, pick the team theme (a skin line or a color).
+1. **Preview** — splash art of the current skin with its name, its chroma and what just happened, and a glow tinted from the chroma's dominant color.
+2. **Chromas** — the ones you own for this skin, and the button that excludes it from future rolls.
+3. **Actions** — *Reroll*, *Skin only*, *Chroma*, *Keep this skin* and the *Auto-roll* switch.
+
+Between games, it shows your recent skins. The *Premade* tab is where you see your team, copy the invite and pick the team theme (a skin line or a color).
 
 ---
 
@@ -203,8 +205,8 @@ MIT — see [LICENSE](LICENSE).
 ## Quick "how to use"
 
 1. **Launch the LoL Client**, then launch Skin Picker. The app connects automatically.
-2. **Solo:** lock a champion in champ select. Use the *Reroll* buttons or let *Auto-roll* decide. Visit the *Library* tab to curate which skins and chromas the random can pick from per champion, or click the inline ✘ button on the live preview to exclude the displayed variant.
+2. **Solo:** lock a champion in champ select. Use the *Reroll* buttons or let *Auto-roll* decide. Visit the *Library* tab to curate which skins and chromas the random can pick from per champion, or click *Exclude this skin* under the preview to drop the displayed variant.
 3. **Premade:** open the *Premade* tab, create a room and share the code (or invite a friend directly from the friends list). Once everyone has locked in, *Auto-Apply* coordinates the team. As room owner, press *Reroll team* for another shared theme, or refine the result via the *Synergy Panel* or the step-by-step *Combination Builder*.
-4. **Hold your skin:** click the floating cadenas in the bottom corner to lock for a single game — others in the room see a small badge on your card and the owner's apply paths skip you. The lock auto-resets when the game ends.
+4. **Hold your skin:** click *Keep this skin* next to *Reroll* to lock for a single game — others in the room see a small badge on your card and the owner's apply paths skip you. The lock auto-resets when the game ends.
 
 Enjoy 💙

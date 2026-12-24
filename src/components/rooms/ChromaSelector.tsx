@@ -23,7 +23,7 @@ export function ChromaSelector({ synergies, onApply, activeColor, totalMembers, 
   const defaultActive = activeColor === null;
 
   return (
-    <div className="mb-4 flex flex-col gap-2 rounded-2xl bg-black/20 p-3">
+    <div className="flex flex-col gap-2 rounded-2xl bg-black/20 p-3">
       <div className="text-xs font-medium uppercase tracking-[0.1em] text-muted">
         Team theme · Colors
       </div>

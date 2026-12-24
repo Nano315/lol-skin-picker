@@ -164,7 +164,8 @@ describe("tray Show/Hide App", () => {
     item.click!();
 
     expect(win.show).toHaveBeenCalledTimes(1);
-    expect(win.maximize).toHaveBeenCalledTimes(1);
+    // Elle revient comme le joueur l'a laissee.
+    expect(win.maximize).not.toHaveBeenCalled();
     expect(win.visible).toBe(true);
   });
 

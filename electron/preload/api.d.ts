@@ -1,4 +1,4 @@
-import type { OwnedSkin } from "../services/skins.service";
+import type { OwnedSkin, SkinSelection } from "../services/skins.service";
 import type { LcuFriend, LcuIdentity } from "../services/lcuWatcher";
 import type { SkinLineInfo } from "../services/skinLineService";
 
@@ -68,26 +68,8 @@ declare global {
       /** Rediffusion du lock par le main : garde les 2 fenetres synchronisees. */
       onMatchLock: (cb: (locked: boolean) => void) => Unsub;
 
-      getSelection: () => Promise<{
-        championId: number;
-        championAlias: string;
-        championName: string;
-        skinId: number;
-        chromaId: number;
-        locked: boolean;
-        skinsLoaded: boolean;
-      }>;
-      onSelection: (
-        cb: (s: {
-          championId: number;
-          championAlias: string;
-          championName: string;
-          skinId: number;
-          chromaId: number;
-          locked: boolean;
-          skinsLoaded: boolean;
-        }) => void
-      ) => Unsub;
+      getSelection: () => Promise<SkinSelection>;
+      onSelection: (cb: (s: SkinSelection) => void) => Unsub;
 
       openExternal: (url: string) => Promise<void>;
 
@@ -302,7 +284,6 @@ declare global {
     | "welcomeCompleted"
     | "consentRecorded"
     | "rerollCoachSeen"
-    | "matchLockCoachSeen"
     | "synergyCoachSeen"
     | "exclusionToastSeen"
     | "companionCoachSeen";
@@ -310,7 +291,6 @@ declare global {
     welcomeCompleted: boolean;
     consentRecorded: boolean;
     rerollCoachSeen: boolean;
-    matchLockCoachSeen: boolean;
     synergyCoachSeen: boolean;
     exclusionToastSeen: boolean;
     companionCoachSeen: boolean;

@@ -9,6 +9,7 @@
  */
 
 import { Ban } from "lucide-react";
+import { Button } from "@/components/ui";
 import { useChampionExclusions } from "@/features/exclusions/useExclusions";
 import { useOnboarding } from "@/features/onboarding/useOnboarding";
 import { useToast } from "@/features/hooks/useToast";
@@ -18,23 +19,19 @@ interface InclusionToggleProps {
   championId: number;
   skinId: number;
   chromaId: number;
-  disabled?: boolean;
 }
 
 export default function InclusionToggle({
   championId,
   skinId,
   chromaId,
-  disabled = false,
 }: InclusionToggleProps) {
   const { isExcluded, toggle, loading } = useChampionExclusions(championId);
   const { state, hydrated, markCompleted } = useOnboarding();
   const { showToast } = useToast();
   const targetId = chromaId || skinId;
   const excluded = isExcluded(targetId);
-  const isDisabled = disabled || loading || !championId || !targetId;
-
-  const label = excluded ? "Include in random pool" : "Exclude from random pool";
+  const target = chromaId ? "chroma" : "skin";
 
   // Couche 3 — first time the user EXCLUDES a skin/chroma, fire a one-shot
   // toast that points them to the Library page where they can manage the
@@ -60,22 +57,23 @@ export default function InclusionToggle({
   };
 
   return (
-    <button
-      type="button"
+    <Button
+      variant="secondary"
+      size="sm"
       onClick={handleClick}
-      disabled={isDisabled}
-      title={label}
-      aria-label={label}
-      aria-pressed={excluded}
-      className={cn(
-        "inline-flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md transition-colors duration-150",
+      disabled={loading}
+      icon={<Ban className="h-4 w-4" aria-hidden />}
+      title={
         excluded
-          ? "border-rose-300/40 bg-rose-300/15 text-rose-300 hover:bg-rose-300/20"
-          : "border-white/[0.08] bg-white/[0.04] text-white/55 hover:border-white/20 hover:text-white",
-        isDisabled && "cursor-not-allowed opacity-40"
+          ? `Auto-roll and Reroll can pick this ${target} again`
+          : `Auto-roll and Reroll won't pick this ${target} anymore`
+      }
+      className={cn(
+        "min-h-9",
+        excluded && "border-rose-300/40 bg-rose-300/15 text-rose-300"
       )}
     >
-      <Ban className="h-4 w-4" aria-hidden />
-    </button>
+      {excluded ? `Allow this ${target} again` : `Exclude this ${target}`}
+    </Button>
   );
 }

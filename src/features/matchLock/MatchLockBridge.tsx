@@ -5,9 +5,9 @@ import { matchLockStore } from "./matchLockStore";
 /**
  * Synchronise le match lock entre les fenetres.
  *
- * Le lock est bascule depuis deux endroits — le widget `MatchControls` de la
- * fenetre principale et le pied du sidecar de draft — et chaque fenetre a son
- * propre `matchLockStore` (module par processus de rendu). Le main process
+ * Le lock est bascule depuis deux endroits — la rangee d'actions de la fenetre
+ * principale et le pied du sidecar de draft — et chaque fenetre a son propre
+ * `matchLockStore` (module par processus de rendu). Le main process
  * arbitre : il rediffuse `match-lock-changed` a tout le monde, on l'applique
  * ici.
  *

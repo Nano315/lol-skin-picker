@@ -20,7 +20,6 @@ export type OnboardingKey =
   | "welcomeCompleted"
   | "consentRecorded"
   | "rerollCoachSeen"
-  | "matchLockCoachSeen"
   | "synergyCoachSeen"
   | "exclusionToastSeen"
   | "companionCoachSeen";
@@ -29,7 +28,6 @@ export type OnboardingState = {
   welcomeCompleted: boolean;
   consentRecorded: boolean;
   rerollCoachSeen: boolean;
-  matchLockCoachSeen: boolean;
   synergyCoachSeen: boolean;
   exclusionToastSeen: boolean;
   companionCoachSeen: boolean;
@@ -41,7 +39,6 @@ const DEFAULT_STATE: OnboardingState = {
   welcomeCompleted: false,
   consentRecorded: false,
   rerollCoachSeen: false,
-  matchLockCoachSeen: false,
   synergyCoachSeen: false,
   exclusionToastSeen: false,
   companionCoachSeen: false,
@@ -74,7 +71,6 @@ export const onboardingStore = {
       next.welcomeCompleted === state.welcomeCompleted &&
       next.consentRecorded === state.consentRecorded &&
       next.rerollCoachSeen === state.rerollCoachSeen &&
-      next.matchLockCoachSeen === state.matchLockCoachSeen &&
       next.synergyCoachSeen === state.synergyCoachSeen &&
       next.exclusionToastSeen === state.exclusionToastSeen &&
       next.companionCoachSeen === state.companionCoachSeen;

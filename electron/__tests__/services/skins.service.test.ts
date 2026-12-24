@@ -6,8 +6,11 @@ const lol = vi.hoisted(() => ({
   inSession: false,
   selectedSkinId: 0,
   owned: true,
+  baseOnly: false,
   skinsDown: false,
+  refuse: false,
   patches: [] as number[],
+  skinsAsked: 0,
 }));
 
 const reply = (body: unknown, status = 200) => ({
@@ -22,13 +25,14 @@ vi.mock("../../utils/lcuFetch", () => ({
     const notFound = reply({ errorCode: "RESOURCE_NOT_FOUND" }, 404);
     if (url.endsWith("/current-summoner")) return reply({ summonerId: 1 });
     if (url.endsWith("/skins")) {
+      lol.skinsAsked++;
       if (lol.skinsDown) return notFound;
       const base = lol.champion * 1000;
       return reply(
         [base, base + 1, base + 2].map((id) => ({
           id,
           name: `Skin ${id}`,
-          owned: lol.owned,
+          owned: lol.owned && (id === base || !lol.baseOnly),
         }))
       );
     }
@@ -36,6 +40,7 @@ vi.mock("../../utils/lcuFetch", () => ({
     // Tout le reste n'existe que pendant la selection.
     if (!lol.inSession) return notFound;
     if (init?.method === "PATCH") {
+      if (lol.refuse) return reply({ errorCode: "RPC_ERROR" }, 500);
       lol.selectedSkinId = JSON.parse(init.body ?? "{}").selectedSkinId;
       lol.patches.push(lol.selectedSkinId);
       return reply(null, 204);
@@ -93,8 +98,11 @@ describe("SkinsService", () => {
       inSession: false,
       selectedSkinId: 0,
       owned: true,
+      baseOnly: false,
       skinsDown: false,
+      refuse: false,
       patches: [],
+      skinsAsked: 0,
     });
     Object.assign(alias, { known: true, load: () => Promise.resolve() });
     addSkinToHistory.mockClear();
@@ -178,6 +186,113 @@ describe("SkinsService", () => {
     expect(skins.getSelection()).toMatchObject({
       championId: AHRI,
       skinsLoaded: false,
+    });
+  });
+
+  it("redemande les skins tant que LoL refuse de les donner, puis tire", async () => {
+    lol.skinsDown = true;
+    await lock(AHRI);
+    expect(skins.getSelection().roll).toBe("rolling");
+    lol.skinsDown = false;
+    await vi.advanceTimersByTimeAsync(TICK);
+    expect(lol.patches).toHaveLength(1);
+    expect(skins.getSelection().roll).toBe("applied");
+  });
+
+  it("tire a nouveau quand le joueur reprend son premier champion", async () => {
+    await lock(AHRI);
+    lol.baseOnly = true;
+    await lock(24);
+    expect(lol.patches).toHaveLength(1);
+    lol.baseOnly = false;
+    await lock(AHRI);
+    expect(lol.patches).toHaveLength(2);
+  });
+
+  describe("dit ou en est le skin", () => {
+    /** Ce que l'ecran affiche, dans l'ordre : etat du tirage et skin montre. */
+    const watch = () => {
+      const seen: string[] = [];
+      skins.on("selection", (s) => {
+        const next = `${s.roll} ${s.skinId}`;
+        if (seen[seen.length - 1] !== next) seen.push(next);
+      });
+      return seen;
+    };
+
+    it("montre le nouveau skin seulement quand LoL l'a accepte", async () => {
+      const seen = watch();
+      await lock(AHRI);
+      expect(seen).toEqual(["waiting 0", "rolling 0", `applied ${lol.patches[0]}`]);
+      await skins.rerollSkin();
+      expect(seen.slice(3)).toEqual([
+        `rolling ${lol.patches[0]}`,
+        `applied ${lol.patches[1]}`,
+      ]);
+    });
+
+    it("garde le skin de LoL apres un refus, et reessaie le meme", async () => {
+      lol.refuse = true;
+      const seen = watch();
+      await lock(AHRI);
+      expect(seen).toEqual(["waiting 0", "rolling 0", "refused 103000"]);
+      const { refusedSkinId } = skins.getSelection();
+      expect([103001, 103002]).toContain(refusedSkinId);
+
+      // Le message ne s'efface pas tout seul.
+      await vi.advanceTimersByTimeAsync(TICK * 2);
+      expect(skins.getSelection().roll).toBe("refused");
+
+      lol.refuse = false;
+      await skins.applySkin(refusedSkinId);
+      expect(skins.getSelection()).toMatchObject({
+        roll: "applied",
+        skinId: refusedSkinId,
+        refusedSkinId: 0,
+      });
+    });
+
+    it("oublie le refus quand le joueur change de skin dans LoL", async () => {
+      lol.refuse = true;
+      await lock(AHRI);
+      lol.selectedSkinId = 103002;
+      await vi.advanceTimersByTimeAsync(TICK);
+      expect(skins.getSelection()).toMatchObject({ roll: "applied", skinId: 103002 });
+    });
+
+    it("n'a rien a tirer avec le seul skin de base", async () => {
+      lol.baseOnly = true;
+      await lock(AHRI);
+      await skins.rerollSkin();
+      expect(skins.getSelection().roll).toBe("nothing-to-roll");
+      expect(lol.patches).toEqual([]);
+    });
+
+    it("attend le joueur quand le tirage automatique est coupe", async () => {
+      skins.setAutoRoll(false);
+      await lock(AHRI);
+      expect(skins.getSelection().roll).toBe("paused");
+      expect(lol.patches).toEqual([]);
+      await skins.rerollSkin();
+      expect(skins.getSelection().roll).toBe("applied");
+    });
+
+    it("ne cherche pas de skins pour un champion cache", async () => {
+      await lock(-3);
+      expect(skins.getSelection()).toMatchObject({ roll: "hidden", skinId: 0 });
+      expect(lol.skinsAsked).toBe(0);
+      await lock(AHRI);
+      expect(skins.getSelection().roll).toBe("applied");
+    });
+
+    it("annonce un skin garde des que le joueur le demande", async () => {
+      await lock(AHRI);
+      const seen = watch();
+      skins.setMatchLock(true);
+      await skins.rerollSkin();
+      skins.setMatchLock(false);
+      expect(seen).toEqual([`kept ${lol.patches[0]}`, `applied ${lol.patches[0]}`]);
+      expect(lol.patches).toHaveLength(1);
     });
   });
 

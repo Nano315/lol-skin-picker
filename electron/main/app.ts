@@ -1,4 +1,4 @@
-import { app, Menu, screen, type BrowserWindow } from "electron";
+import { app, Menu } from "electron";
 
 import {
   LcuWatcher,
@@ -83,8 +83,8 @@ let updateCheckInterval: NodeJS.Timeout | null = null;
 /** L'app est en train de quitter : la croix ne doit plus etre annulee. */
 let quitting = false;
 
-/** Fenetre principale rangee par la croix (cf. `computePresentation`). */
-let mainDismissed = false;
+/** Fenetre principale masquee par l'app, pas par le joueur (cf. `computePresentation`). */
+let mainHiddenByApp = startedHidden;
 
 /**
  * Action de raccourci -> methode du service. Une table plutot qu'une cascade de
@@ -134,7 +134,7 @@ function applyPresentation(): PresentationState {
     lcuConnected: lcu.isConnected(),
     phase: gameflow.phase,
     companionDismissed: isCompanionDismissed(),
-    mainDismissed,
+    mainHiddenByApp,
   });
 
   // Le sidecar d'abord : en champ select il remplace la fenetre principale, et
@@ -157,68 +157,52 @@ function applyPresentation(): PresentationState {
   if (!win || win.isDestroyed()) return target;
 
   if (target.main === "shown") {
-    revealMainWindow(win);
+    logger.info(`[App] Fenetre principale affichee (phase=${gameflow.phase})`);
+    // Le joueur est dans LoL : elle revient sans prendre le focus.
+    win.showInactive();
   } else if (target.main === "hidden" && win.isVisible()) {
     logger.info(`[App] Fenetre principale masquee (phase=${gameflow.phase})`);
+    mainHiddenByApp = true;
     win.hide();
   }
   return target;
 }
 
-/** Rend la fenetre visible et maximisee, quel que soit son etat de depart. */
-function revealMainWindow(win: BrowserWindow) {
-  if (win.isMinimized()) win.restore();
-  if (!win.isVisible()) {
-    logger.info(`[App] Fenetre principale affichee (phase=${gameflow.phase})`);
-    win.show();
-  }
-  if (!win.isMaximized()) win.maximize();
-}
-
 async function createWindowWithPrefs() {
-  // positionnement restaure
   const settings = await loadSettings();
-  const displays = screen.getAllDisplays();
-
-  const targetDisplay =
-    displays.find((d) => d.id === settings.displayId) ??
-    screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) ??
-    screen.getPrimaryDisplay();
-
-  const w = await createMainWindow();
-
-  // On deplace la fenetre sur l'ecran cible avant qu'elle ne s'affiche
-  // (pour que le maximize se fasse sur le bon ecran)
-  const { x, y } = targetDisplay.bounds;
-  w.setPosition(x, y);
+  const w = await createMainWindow(settings);
 
   Menu.setApplicationMenu(null);
   setupTray(getMainWindow);
 
-  // persist ecran courant (debounce leger)
-  let moveTimer: NodeJS.Timeout | null = null;
+  // persist taille et place (debounce leger)
+  let persistTimer: NodeJS.Timeout | null = null;
   let trayHintSeen = settings.trayHintSeen ?? false;
   const persist = () => {
-    const current = getMainWindow();
-    if (!current) return;
-    const d = screen.getDisplayMatching(current.getBounds());
-    // Les deux valeurs en une ecriture : la croix les change en meme temps, et
-    // deux `saveSettings` simultanes s'ecraseraient.
-    saveSettings({ displayId: d.id, trayHintSeen }).catch(() => {});
+    // Reduite, elle ne dit plus si elle etait agrandie.
+    if (w.isDestroyed() || w.isMinimized()) return;
+    // Tout en une ecriture : la croix change aussi `trayHintSeen`, et deux
+    // `saveSettings` simultanes s'ecraseraient.
+    saveSettings({
+      mainBounds: w.getNormalBounds(),
+      mainMaximized: w.isMaximized(),
+      trayHintSeen,
+    }).catch(() => {});
   };
-  w.on("move", () => {
-    if (moveTimer) clearTimeout(moveTimer);
-    moveTimer = setTimeout(persist, 300);
-  });
+  const persistSoon = () => {
+    if (persistTimer) clearTimeout(persistTimer);
+    persistTimer = setTimeout(persist, 300);
+  };
+  w.on("move", persistSoon);
+  w.on("resize", persistSoon);
   w.on("hide", persist);
 
   // La croix range l'app pres de l'horloge : le tirage doit encore avoir lieu a
   // la partie suivante. Seuls "Quit" et l'installation d'une mise a jour
   // ferment vraiment.
   w.on("close", (event) => {
-    if (quitting) return persist();
+    if (quitting) return;
     event.preventDefault();
-    mainDismissed = true;
     if (!trayHintSeen) {
       trayHintSeen = true;
       showTrayHint();
@@ -226,16 +210,18 @@ async function createWindowWithPrefs() {
     w.hide();
   });
   w.on("show", () => {
-    mainDismissed = false;
+    mainHiddenByApp = false;
   });
 
   if (startedHidden) {
     logger.info("[App] Lancee par Windows : la fenetre attend l'ouverture de LoL");
+    // Pas avant : `maximize()` l'afficherait.
+    if (settings.mainMaximized) w.once("show", () => w.maximize());
     return;
   }
   logger.info("[App] Fenetre principale affichee (demarrage)");
   // Dans cet ordre, sinon elle apparait en petit avant de s'agrandir.
-  w.maximize();
+  if (settings.mainMaximized) w.maximize();
   w.show();
 }
 
@@ -335,13 +321,16 @@ if (!gotTheLock) {
 } else {
   app.on("second-instance", () => {
     // Relancer le raccourci ramene la fenetre, meme rangee par la croix ou avec
-    // LoL ferme. La machine a etats garde le dernier mot : en partie, ou
-    // pendant une draft avec le sidecar, elle ne doit pas surgir maximisee.
-    mainDismissed = false;
-    const { main } = applyPresentation();
+    // LoL ferme. En partie, ou pendant une draft avec le sidecar, elle attend
+    // la fin.
+    if (applyPresentation().main === "hidden") {
+      mainHiddenByApp = true;
+      return;
+    }
     const win = getMainWindow();
-    if (!win || win.isDestroyed() || main === "hidden") return;
-    revealMainWindow(win);
+    if (!win || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
     win.focus();
   });
 

@@ -65,6 +65,31 @@ export interface OwnedSkin {
   championId: number;
 }
 
+/** Ou en est le skin du joueur. Une phrase a l'ecran pour chaque valeur. */
+export type RollState =
+  | "waiting" // pas encore de champion
+  | "hidden" // LoL cache le champion (Bravery)
+  | "rolling" // LoL n'a pas encore repondu
+  | "applied" // le skin affiche est celui de LoL
+  | "nothing-to-roll" // seulement le skin de base
+  | "refused" // LoL a refuse le changement
+  | "paused" // tirage automatique coupe, rien n'est encore tire
+  | "kept"; // skin garde pour cette partie
+
+export interface SkinSelection {
+  championId: number;
+  championAlias: string;
+  championName: string;
+  skinId: number;
+  chromaId: number;
+  locked: boolean;
+  skinsLoaded: boolean;
+  roll: RollState;
+  /** Ce que LoL vient de refuser, pour le reessayer. 0 : rien. */
+  refusedSkinId: number;
+  autoRoll: boolean;
+}
+
 export class SkinsService extends EventEmitter {
   private creds: LockCreds | null = null;
   private summonerId: number | null = null;
@@ -73,8 +98,14 @@ export class SkinsService extends EventEmitter {
   private fallbackPoller: ReturnType<typeof setInterval> | null = null; // Backup polling
   private ws: WebSocket | null = null;
 
+  private phase = "";
   private currentChampion = 0;
-  private lastAppliedChampion = 0;
+  /** L'app a deja mis un skin sur ce champion. */
+  private skinSet = false;
+  private rolling = false;
+  private refusedSkinId = 0;
+  /** Change a chaque demande a LoL : une reponse plus ancienne est ignoree. */
+  private lastRequest = 0;
 
   private includeDefaultSkin = false;
 
@@ -112,7 +143,6 @@ export class SkinsService extends EventEmitter {
     this.stop();
     this.creds = creds;
     this.summonerId = null;
-    this.lastAppliedChampion = 0;
   }
 
   /**
@@ -192,7 +222,10 @@ export class SkinsService extends EventEmitter {
       // On attend la fin de tick() avant de programmer le suivant
       // Polling general un peu plus lent car on a le WebSocket pour le reactif
       if (this.creds) {
-        this.poller = setTimeout(() => this.loopTick(), 2500);
+        // Tant que le champion manque, on guette son verrouillage de pres :
+        // sinon l'ecran le demande encore 2 secondes apres le choix du joueur.
+        const waiting = this.phase === "ChampSelect" && !this.currentChampion;
+        this.poller = setTimeout(() => this.loopTick(), waiting ? 500 : 2500);
       }
     }
   }
@@ -204,16 +237,25 @@ export class SkinsService extends EventEmitter {
     this.disconnectWebSocket();
 
     this.poller = null;
-    this.currentChampion = 0;
-    this.lastAppliedChampion = 0;
-    this.championLocked = false;
-    this.selectedSkinId = 0;
-    this.selectedChromaId = 0;
-    this.skinsLoaded = false;
+    this.phase = "";
+    this.resetSelection();
     if (this.skins.length) {
       this.skins = [];
       this.emit("skins", []);
     }
+  }
+
+  /** Repart de zero : autre champion, selection terminee ou LoL ferme. */
+  private resetSelection(championId = 0) {
+    this.currentChampion = championId;
+    this.championLocked = false;
+    this.selectedSkinId = 0;
+    this.selectedChromaId = 0;
+    this.skinsLoaded = false;
+    this.skinSet = false;
+    this.rolling = false;
+    this.refusedSkinId = 0;
+    this.lastRequest++;
   }
 
   /* ---------- WebSocket LCU ---------- */
@@ -331,6 +373,7 @@ export class SkinsService extends EventEmitter {
   }
   setAutoRoll(v: boolean) {
     this.autoRollEnabled = !!v;
+    this.emit("selection", this.getSelection());
   }
   toggleAutoRoll() {
     this.setAutoRoll(!this.autoRollEnabled);
@@ -356,9 +399,10 @@ export class SkinsService extends EventEmitter {
   }
   setMatchLock(v: boolean) {
     this.matchLock = !!v;
+    this.emit("selection", this.getSelection());
   }
 
-  getSelection() {
+  getSelection(): SkinSelection {
     return {
       championId: this.currentChampion,
       championAlias: getChampionAlias(this.currentChampion),
@@ -367,7 +411,27 @@ export class SkinsService extends EventEmitter {
       chromaId: this.selectedChromaId,
       locked: this.championLocked,
       skinsLoaded: this.skinsLoaded,
+      roll: this.rollState(),
+      refusedSkinId: this.refusedSkinId,
+      autoRoll: this.autoRollEnabled,
     };
+  }
+
+  /** La premiere condition vraie gagne : l'ordre compte. */
+  private rollState(): RollState {
+    if (this.matchLock) return "kept";
+    if (!this.currentChampion) return "waiting";
+    if (this.currentChampion < 0) return "hidden";
+    if (this.rolling) return "rolling";
+    if (this.skinsLoaded && !this.hasSomethingToRoll()) return "nothing-to-roll";
+    if (this.refusedSkinId) return "refused";
+    if (!this.autoRollEnabled && !this.skinSet) return "paused";
+    return this.skinsLoaded ? "applied" : "rolling";
+  }
+
+  /** Faux quand le joueur n'a que le skin de base, sans chroma. */
+  private hasSomethingToRoll() {
+    return this.skins.some((s) => s.id % 1000 !== 0 || s.chromas.length > 0);
   }
 
   getProfileIcon() {
@@ -476,59 +540,7 @@ export class SkinsService extends EventEmitter {
   }
 
   async rerollSkin() {
-    if (!this.skins.length) return;
-    if (this.matchLock) return;
-
-    const pool = this.includeDefaultSkin
-      ? this.skins
-      : this.skins.filter((s) => s.id % 1000 !== 0) || this.skins;
-
-    const skinIds = pool.map((s) => s.id);
-    const history = this.historyEnabled
-      ? (this.skinHistoryByChampion.get(this.currentChampion) ?? [])
-      : [];
-
-    const exclusions = new Set(await getExclusions(this.currentChampion));
-
-    const pickedSkinId = RandomSelector.pickWithExclusionsAndHistory(
-      skinIds,
-      exclusions,
-      history,
-      this.historyEnabled ? this.historySize : 0,
-      this.selectedSkinId || null
-    );
-    if (!pickedSkinId) return;
-
-    const pick = pool.find((s) => s.id === pickedSkinId);
-    if (!pick) return;
-
-    const variantChoices = pick.chromas.length
-      ? [pick.id, ...pick.chromas.map((c) => c.id)]
-      : [pick.id];
-
-    const filteredVariants = variantChoices.filter((id) => !exclusions.has(id));
-    const variantPool =
-      filteredVariants.length > 0 ? filteredVariants : variantChoices;
-
-    const variantId =
-      variantPool.length === 1
-        ? variantPool[0]
-        : variantPool[RandomSelector.randomInt(variantPool.length)];
-
-    const applied = await this.applySkin(variantId);
-    if (!applied) return;
-
-    this.selectedSkinId = pick.id;
-    this.selectedChromaId = variantId !== pick.id ? variantId : 0;
-
-    // Historique skin + chroma (only if history enabled)
-    if (this.historyEnabled) {
-      this.pushSkinHistoryInMemory(this.currentChampion, pick.id);
-      this.pushChromaHistoryInMemory(pick.id, variantId);
-    }
-
-    this.emit("selection", this.getSelection());
-    this.lastAppliedChampion = this.currentChampion;
+    if (this.canReroll()) await this.roll(true, this.selectedSkinId || null);
   }
 
   /**
@@ -537,51 +549,54 @@ export class SkinsService extends EventEmitter {
    * ait un contrôle explicite quand il veut un chroma vs la base.
    */
   async rerollSkinOnly() {
-    if (!this.skins.length) return;
-    if (this.matchLock) return;
+    if (this.canReroll()) await this.roll(false, this.selectedSkinId || null);
+  }
 
-    const pool = this.includeDefaultSkin
-      ? this.skins
-      : this.skins.filter((s) => s.id % 1000 !== 0) || this.skins;
-
-    const skinIds = pool.map((s) => s.id);
-    const history = this.historyEnabled
-      ? (this.skinHistoryByChampion.get(this.currentChampion) ?? [])
-      : [];
-
-    const exclusions = new Set(await getExclusions(this.currentChampion));
-
-    const pickedSkinId = RandomSelector.pickWithExclusionsAndHistory(
-      skinIds,
-      exclusions,
-      history,
-      this.historyEnabled ? this.historySize : 0,
-      this.selectedSkinId || null
+  private canReroll() {
+    return (
+      this.skinsLoaded &&
+      !this.rolling &&
+      !this.matchLock &&
+      this.hasSomethingToRoll()
     );
-    if (!pickedSkinId) return;
+  }
 
-    const pick = pool.find((s) => s.id === pickedSkinId);
+  /** Tire un skin, puis une de ses variantes, et l'applique dans LoL. */
+  private async roll(withChroma: boolean, previousSkinId: number | null) {
+    const championId = this.currentChampion;
+    const exclusions = new Set(await getExclusions(championId));
+
+    // Sans le skin de base, sauf si le joueur le veut ou n'a que lui.
+    const others = this.skins.filter((s) => s.id % 1000 !== 0);
+    const pool =
+      this.includeDefaultSkin || !others.length ? this.skins : others;
+
+    const pickedId = RandomSelector.pickWithExclusionsAndHistory(
+      pool.map((s) => s.id),
+      exclusions,
+      this.historyEnabled
+        ? (this.skinHistoryByChampion.get(championId) ?? [])
+        : [],
+      this.historyEnabled ? this.historySize : 0,
+      previousSkinId
+    );
+    const pick = pool.find((s) => s.id === pickedId);
     if (!pick) return;
 
-    // Force la base (pas de chroma). C'est la distinction avec rerollSkin
-    // qui pouvait retomber sur un chroma aléatoire du skin choisi.
-    const applied = await this.applySkin(pick.id);
-    if (!applied) return;
+    const variants = withChroma
+      ? [pick.id, ...pick.chromas.map((c) => c.id)]
+      : [pick.id];
+    const allowed = variants.filter((id) => !exclusions.has(id));
+    const choices = allowed.length ? allowed : variants;
+    const variantId = choices[RandomSelector.randomInt(choices.length)];
 
-    this.selectedSkinId = pick.id;
-    this.selectedChromaId = 0;
-
-    if (this.historyEnabled) {
-      this.pushSkinHistoryInMemory(this.currentChampion, pick.id);
-      this.pushChromaHistoryInMemory(pick.id, pick.id);
-    }
-
-    this.emit("selection", this.getSelection());
-    this.lastAppliedChampion = this.currentChampion;
+    if (!(await this.applySkin(variantId)) || !this.historyEnabled) return;
+    this.pushSkinHistoryInMemory(championId, pick.id);
+    this.pushChromaHistoryInMemory(pick.id, variantId);
   }
 
   async rerollChroma() {
-    if (this.matchLock) return;
+    if (this.matchLock || this.rolling) return;
     const skin = this.skins.find((s) => s.id === this.selectedSkinId);
     if (!skin || skin.chromas.length === 0) return;
 
@@ -603,16 +618,9 @@ export class SkinsService extends EventEmitter {
     );
     if (!pickedId) return;
 
-    const applied = await this.applySkin(pickedId);
-    if (!applied) return;
-
-    this.selectedChromaId = pickedId === skin.id ? 0 : pickedId;
-
-    if (this.historyEnabled) {
+    if ((await this.applySkin(pickedId)) && this.historyEnabled) {
       this.pushChromaHistoryInMemory(skin.id, pickedId);
     }
-
-    this.emit("selection", this.getSelection());
   }
 
   /* ---------- boucle principale ---------- */
@@ -630,23 +638,18 @@ export class SkinsService extends EventEmitter {
     }
 
     if (champ && champ !== this.currentChampion) {
-      this.currentChampion = champ;
+      this.resetSelection(champ);
 
       const alias = getChampionAlias(champ);
       logger.info(`[Skins] Champion detecte: ${alias} (${champ})`);
       if (!alias) void this.loadAliases();
 
-      // nouvelle game / nouveau champion => on repart a zero côte selection
-      this.championLocked = false;
-      this.selectedSkinId = 0;
-      this.selectedChromaId = 0;
-      this.skinsLoaded = false;
       this.emit("selection", this.getSelection());
-
-      await this.refreshSkinsAndMaybeApply();
-      // Sans tirage, rien d'autre n'annonce que la liste est arrivee.
-      if (this.skinsLoaded) this.emit("selection", this.getSelection());
     }
+
+    // Un champion cache (Bravery) a un id negatif, et pas de skins a charger.
+    // Un chargement rate est retente au tour suivant.
+    if (champ > 0 && !this.skinsLoaded) await this.refreshSkinsAndMaybeApply();
 
     // On fait quand même un check manuel de temps en temps via loopTick (2.5s)
     // Mais le gros du travail est fait par le WebSocket ou le fallback
@@ -681,6 +684,7 @@ export class SkinsService extends EventEmitter {
    * suivante donne un tirage meme avec le meme champion.
    */
   onPhase(phase: string) {
+    this.phase = phase;
     if (phase === "ChampSelect") {
       // Efface a l'ecran le skin de la partie precedente. Pas plus tot : en
       // room, un joueur sans champion bloque la combinaison des autres.
@@ -691,12 +695,7 @@ export class SkinsService extends EventEmitter {
     // "Unknown" : LoL n'a pas repondu, la selection continue peut-etre.
     if (phase === "GameStart" || phase === "Unknown") return;
 
-    this.currentChampion = 0;
-    this.lastAppliedChampion = 0;
-    this.championLocked = false;
-    this.selectedSkinId = 0;
-    this.selectedChromaId = 0;
-    this.skinsLoaded = false;
+    this.resetSelection();
   }
 
   private async fetchSummonerId() {
@@ -771,6 +770,7 @@ export class SkinsService extends EventEmitter {
   private async refreshSkinsAndMaybeApply() {
     if (!this.creds || this.summonerId === null || !this.currentChampion)
       return;
+    const championId = this.currentChampion;
     try {
       const { protocol, port, password } = this.creds;
       const base = `${protocol}://127.0.0.1:${port}`;
@@ -781,7 +781,7 @@ export class SkinsService extends EventEmitter {
       };
 
       const allSkins = (await lcuFetch(
-        `${base}/lol-champions/v1/inventories/${this.summonerId}/champions/${this.currentChampion}/skins`,
+        `${base}/lol-champions/v1/inventories/${this.summonerId}/champions/${championId}/skins`,
         { headers }
       ).then((r) => r.json())) as SkinRes[];
 
@@ -792,7 +792,7 @@ export class SkinsService extends EventEmitter {
         let chromaList: { id: number; name: string }[] = [];
         try {
           const chromas = (await lcuFetch(
-            `${base}/lol-champions/v1/inventories/${this.summonerId}/champions/${this.currentChampion}/skins/${s.id}/chromas`,
+            `${base}/lol-champions/v1/inventories/${this.summonerId}/champions/${championId}/skins/${s.id}/chromas`,
             { headers }
           ).then((r) => (r.status === 404 ? [] : r.json()))) as ChromaRes[];
 
@@ -810,72 +810,20 @@ export class SkinsService extends EventEmitter {
           id: s.id,
           name: s.name,
           chromas: chromaList,
-          championId: this.currentChampion,
+          championId,
         });
       }
+
+      // La selection s'est terminee pendant le chargement.
+      if (championId !== this.currentChampion) return;
 
       this.emitSkinsIfChanged(owned);
       this.skinsLoaded = true;
 
-      if (
-        this.autoRollEnabled &&
-        this.currentChampion !== this.lastAppliedChampion &&
-        owned.length &&
-        !this.matchLock
-      ) {
-        const pool = this.includeDefaultSkin
-          ? owned
-          : owned.filter((s) => s.id % 1000 !== 0) || owned;
-
-        const skinIds = pool.map((s) => s.id);
-        const history = this.historyEnabled
-          ? (this.skinHistoryByChampion.get(this.currentChampion) ?? [])
-          : [];
-
-        const exclusions = new Set(
-          await getExclusions(this.currentChampion)
-        );
-
-        const pickedSkinId = RandomSelector.pickWithExclusionsAndHistory(
-          skinIds,
-          exclusions,
-          history,
-          this.historyEnabled ? this.historySize : 0,
-          this.selectedSkinId || null
-        );
-        if (!pickedSkinId) return;
-
-        const picked = pool.find((s) => s.id === pickedSkinId);
-        if (!picked) return;
-
-        const variantChoices = picked.chromas.length
-          ? [picked.id, ...picked.chromas.map((c) => c.id)]
-          : [picked.id];
-
-        const filteredVariants = variantChoices.filter(
-          (id) => !exclusions.has(id)
-        );
-        const variantPool =
-          filteredVariants.length > 0 ? filteredVariants : variantChoices;
-
-        const finalId =
-          variantPool.length === 1
-            ? variantPool[0]
-            : variantPool[RandomSelector.randomInt(variantPool.length)];
-
-        const applied = await this.applySkin(finalId);
-        if (!applied) return;
-
-        this.selectedSkinId = picked.id;
-        this.selectedChromaId = finalId !== picked.id ? finalId : 0;
-
-        if (this.historyEnabled) {
-          this.pushSkinHistoryInMemory(this.currentChampion, picked.id);
-          this.pushChromaHistoryInMemory(picked.id, finalId);
-        }
-
+      if (this.autoRollEnabled && this.canReroll()) {
+        await this.roll(true, null);
+      } else {
         this.emit("selection", this.getSelection());
-        this.lastAppliedChampion = this.currentChampion;
       }
     } catch (error: any) {
       if (error.code === "ECONNREFUSED") {
@@ -917,9 +865,14 @@ export class SkinsService extends EventEmitter {
     const { protocol, port, password } = this.creds;
     const url = `${protocol}://127.0.0.1:${port}/lol-champ-select/v1/session/my-selection`;
     const auth = Buffer.from(`riot:${password}`).toString("base64");
-    // OPTIMISTIC UPDATE
-    this.selectedSkinId = skinId;
+
+    // L'ecran garde l'ancien skin tant que LoL n'a pas accepte le nouveau.
+    const request = ++this.lastRequest;
+    this.rolling = true;
+    this.refusedSkinId = 0;
     this.emit("selection", this.getSelection());
+
+    let applied = false;
     try {
       const res = await lcuFetch(url, {
         method: "PATCH",
@@ -929,19 +882,44 @@ export class SkinsService extends EventEmitter {
         },
         body: JSON.stringify({ selectedSkinId: skinId }),
       });
-      if (!res.ok) {
+      applied = res.ok;
+      if (applied) {
+        logger.info(`[Skins] Skin applique avec succes: ${skinId}`);
+      } else {
         logger.error(
           `[Skins] echec application du skin ${skinId} (status ${res.status})`
         );
-        return false;
       }
-      logger.info(`[Skins] Skin applique avec succes: ${skinId}`);
-      void this.updateManualSelection();
-      return true;
     } catch (error) {
       logger.error("[Skins] Erreur lors de l'application du skin", error);
-      return false;
     }
+
+    // Un choix plus recent, ou un autre champion, a pris la suite.
+    if (request !== this.lastRequest) return applied;
+    this.lastRequest++;
+    this.rolling = false;
+    if (applied) {
+      this.skinSet = true;
+      this.setSelectedSkin(skinId);
+    } else {
+      this.refusedSkinId = skinId;
+      // Au premier tirage, on ne sait pas encore quel skin LoL a garde.
+      await this.updateManualSelection();
+    }
+    this.emit("selection", this.getSelection());
+    return applied;
+  }
+
+  /** L'id donne par LoL designe un skin ou l'un de ses chromas. Vrai s'il change. */
+  private setSelectedSkin(id: number): boolean {
+    const parent = this.skins.find((s) => s.chromas.some((c) => c.id === id));
+    const skinId = parent ? parent.id : id;
+    const chromaId = parent ? id : 0;
+    const changed =
+      skinId !== this.selectedSkinId || chromaId !== this.selectedChromaId;
+    this.selectedSkinId = skinId;
+    this.selectedChromaId = chromaId;
+    return changed;
   }
 
   // Called via WebSocket event or Polling
@@ -994,6 +972,7 @@ export class SkinsService extends EventEmitter {
     const { protocol, port, password } = this.creds;
     const base = `${protocol}://127.0.0.1:${port}`;
     const auth = Buffer.from(`riot:${password}`).toString("base64");
+    const request = this.lastRequest;
 
     try {
       const [selectionData, sessionData] = await Promise.all([
@@ -1016,46 +995,18 @@ export class SkinsService extends EventEmitter {
 
       // Selection terminee : LoL repond 404. Le lire comme "aucun skin"
       // effacait le skin joue juste avant son ajout a l'historique.
-      if (!selectionData) return;
+      if (!selectionData || this.currentChampion < 0) return;
+      // Lue avant notre dernier changement : elle ramenerait l'ancien skin.
+      if (request !== this.lastRequest) return;
 
       // --- 2) Recalcul complet skin/chroma a partir de selectedSkinId ---
       const selId = selectionData.selectedSkinId ?? 0;
+      const hadSkin = this.selectedSkinId !== 0;
 
-      let newSkinId = 0;
-      let newChromaId = 0;
-
-      if (selId) {
-        let skinId = selId;
-        let chromaId = 0;
-
-        const directSkin = this.skins.find((s) => s.id === selId);
-        if (directSkin) {
-          // selId = ID d'un skin → pas de chroma
-          skinId = directSkin.id;
-        } else {
-          // sinon on cherche dans les chromas
-          for (const s of this.skins) {
-            const c = s.chromas.find((ch) => ch.id === selId);
-            if (c) {
-              skinId = s.id;
-              chromaId = c.id;
-              break;
-            }
-          }
-        }
-
-        newSkinId = skinId;
-        newChromaId = chromaId;
-      }
-
-      // eslint-disable-next-line prefer-const
-      let selectionChanged =
-        newSkinId !== this.selectedSkinId ||
-        newChromaId !== this.selectedChromaId;
-
-      if (selectionChanged) {
-        this.selectedSkinId = newSkinId;
-        this.selectedChromaId = newChromaId;
+      if (this.setSelectedSkin(selId)) {
+        // Le joueur a choisi un autre skin dans LoL, ou LoL a fini par accepter
+        // le notre : le refus affiche n'a plus d'objet.
+        if (hadSkin || selId === this.refusedSkinId) this.refusedSkinId = 0;
         this.emit("selection", this.getSelection());
       }
     } catch {
@@ -1065,18 +1016,7 @@ export class SkinsService extends EventEmitter {
 
   // typings EventEmitter
   on(event: "skins", fn: (l: OwnedSkin[]) => void): this;
-  on(
-    event: "selection",
-    fn: (s: {
-      championId: number;
-      championAlias: string;
-      championName: string;
-      skinId: number;
-      chromaId: number;
-      locked: boolean;
-      skinsLoaded: boolean;
-    }) => void
-  ): this;
+  on(event: "selection", fn: (s: SkinSelection) => void): this;
   on(event: "icon", fn: (id: number) => void): this;
   on(event: "summoner-name", fn: (name: string) => void): this;
   on(event: "champion-locked", fn: () => void): this;
@@ -1085,18 +1025,7 @@ export class SkinsService extends EventEmitter {
   }
 
   emit(event: "skins", l: OwnedSkin[]): boolean;
-  emit(
-    event: "selection",
-    s: {
-      championId: number;
-      championAlias: string;
-      championName: string;
-      skinId: number;
-      chromaId: number;
-      locked: boolean;
-      skinsLoaded: boolean;
-    }
-  ): boolean;
+  emit(event: "selection", s: SkinSelection): boolean;
   emit(event: "icon", id: number): boolean;
   emit(event: "summoner-name", name: string): boolean;
   emit(event: "champion-locked"): boolean;

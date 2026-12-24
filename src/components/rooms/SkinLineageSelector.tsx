@@ -29,7 +29,7 @@ export function SkinLineageSelector({ synergies, onApply, activeId, totalMembers
     "border-white/10 bg-white/[0.05] text-white/90 hover:-translate-y-0.5 hover:bg-white/[0.1]";
 
   return (
-    <div className="mb-4 flex flex-col gap-2 rounded-2xl bg-black/20 p-3">
+    <div className="flex flex-col gap-2 rounded-2xl bg-black/20 p-3">
       <div className="text-xs font-medium uppercase tracking-[0.1em] text-muted">
         Team theme · Skin lines
       </div>

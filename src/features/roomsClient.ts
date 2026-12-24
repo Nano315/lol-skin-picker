@@ -391,7 +391,8 @@ class RoomsClient {
 
   sendSelection(selection: Selection) {
     this.sendPlayerState("update-selection", {
-      championId: selection.championId,
+      // LoL donne un id negatif a un champion encore cache, que le serveur refuse.
+      championId: Math.max(0, selection.championId),
       championAlias: selection.championAlias,
       skinId: selection.skinId,
       chromaId: selection.chromaId,

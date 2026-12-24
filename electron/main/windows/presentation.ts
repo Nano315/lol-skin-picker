@@ -26,10 +26,10 @@ export type PresentationInput = {
    */
   companionDismissed: boolean;
   /**
-   * L'utilisateur a ferme la fenetre principale avec la croix. Remis a zero
-   * quand il la redemande (icone du tray, raccourci relance).
+   * La fenetre principale est masquee par l'app, pas par le joueur : elle ne
+   * revient toute seule que dans ce cas.
    */
-  mainDismissed: boolean;
+  mainHiddenByApp: boolean;
 };
 
 export type PresentationState = {
@@ -77,18 +77,18 @@ export function computePresentation(
   // effet de la route /premade).
   if (input.companionEnabled && input.phase === DRAFT_PHASE) {
     // Croix cliquee : le sidecar part, mais on ne fait PAS remonter la fenetre
-    // principale a la place. Elle est maximisee — elle recouvrirait la draft
-    // que l'utilisateur vient justement de demander a ne pas encombrer.
+    // principale a la place : elle recouvrirait la draft que l'utilisateur
+    // vient justement de demander a ne pas encombrer.
     // "Pas cette fois" veut dire rien du tout, pas "l'autre fenetre".
     if (input.companionDismissed) return HIDDEN;
     return { main: "hidden", companion: "shown" };
   }
 
-  // Croix de la fenetre principale : l'app travaille pres de l'horloge, et une
-  // nouvelle etape de LoL ne doit pas la faire revenir.
-  if (input.mainDismissed) return HIDDEN;
-
-  // Tout le reste (lobby, matchmaking, fin de partie) : comportement
-  // historique, la fenetre principale en grand.
-  return { main: "shown", companion: "hidden" };
+  // Tout le reste (lobby, matchmaking, fin de partie) : on rend la fenetre que
+  // l'app avait masquee. Fermee, reduite ou redimensionnee par le joueur, elle
+  // le reste.
+  return {
+    main: input.mainHiddenByApp ? "shown" : "unchanged",
+    companion: "hidden",
+  };
 }

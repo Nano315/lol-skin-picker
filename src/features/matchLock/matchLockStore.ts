@@ -3,7 +3,7 @@
  * can be changed for the current game.
  *
  * Persistence: in-memory only. Resets on app restart, and auto-resets when
- * the LCU phase transitions out of an in-game state (handled in MatchControls).
+ * the LCU phase transitions out of an in-game state (handled in MatchLockSyncConnector).
  *
  * The lock is enforced both locally (skin auto-apply respects it) and
  * remotely (broadcast to the room so the owner can't override). Wiring to

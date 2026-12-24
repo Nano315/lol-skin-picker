@@ -1,9 +1,16 @@
 import { useEffect } from "react";
-import { Dices, RefreshCw, Palette, Sparkles, Loader2 } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import {
+  Dices,
+  Loader2,
+  Lock,
+  LockOpen,
+  Palette,
+  RefreshCw,
+  Sparkles,
+} from "lucide-react";
+import { Button } from "@/components/ui";
 import { useMatchLock } from "@/features/matchLock/useMatchLock";
-import { useRerollAction } from "@/features/hooks/useRerollAction";
-import { cn } from "@/lib/utils";
+import { canReroll, useRerollAction } from "@/features/hooks/useRerollAction";
 import type { OwnedSkin, Selection, ConnectionStatus } from "@/features/types";
 
 /**
@@ -35,31 +42,17 @@ type RerollActionsProps = {
    */
   disabled?: boolean;
   /**
-   * Mode multi (owner only) : bouton d'équipe empilé directement au-dessus du
-   * Reroll central (même largeur, même style compact), avec Skin/Chroma sur les
-   * flancs de la rangée Reroll. `label` null = rien à lancer : le bouton reste
-   * en place, désactivé, pour éviter le shift de layout.
+   * Mode multi (owner only) : bouton d'équipe, seul sur sa ligne. `label` null
+   * = rien à lancer : le bouton reste en place, désactivé, pour éviter le
+   * shift de layout.
    */
   teamAction?: { label: string | null; onClick: () => void };
 };
 
 /**
- * Refonte Reroll.
- *
- * Hiérarchie horizontale (Home + multi-member) :
- *   [ Skin only ]  [ ── REROLL ── ]  [ Chroma only ]
- * Le hero "Reroll" prend 2/4 de la largeur, les secondaires 1/4 chacun.
- *
- * Layout "stacked CTA" (multi-owner) :
- *
- *                [ ── Reroll team ── ]
- *   [ Skin only ] [ ──── Reroll ──── ] [ Chroma only ]
- *
- * Les 2 CTA (Reroll team, Reroll) sont superposés au centre, même largeur
- * (col 2 = 2fr) et même style `compact`. Les secondaires (col 1, col 3)
- * spannent les 2 rangées avec `self-center` : leur centre vertical
- * s'aligne pile sur le milieu du gap entre les CTA, ce qui équilibre
- * l'optique du losange tout en gardant leurs dimensions standard.
+ * Une rangée, la même dans Solo et dans Premade. Hors d'état d'agir, les
+ * boutons restent en place, grisés : `RollStatus` dit pourquoi, et rien ne
+ * bouge au moment du verrouillage.
  *
  * Raccourcis clavier : Space = both, S = skin only, C = chroma only.
  */
@@ -72,25 +65,21 @@ export default function RerollActions({
   disabled: externallyDisabled = false,
   teamAction,
 }: RerollActionsProps) {
-  const reduced = useReducedMotion();
-  const { locked: matchLocked } = useMatchLock();
+  const { locked: kept, setLocked: setKept } = useMatchLock();
 
   const isConnected = status === "connected";
   const inChampSelect = phase === "ChampSelect";
-  const hasChampion = selection.championId !== 0;
-  const isLocked = selection.locked === true;
   const canInteract =
     isConnected &&
     inChampSelect &&
-    hasChampion &&
-    isLocked &&
-    !externallyDisabled &&
-    !matchLocked;
+    canReroll(selection.roll) &&
+    !kept &&
+    !externallyDisabled;
 
   const currentSkin = skins.find((s) => s.id === selection.skinId);
   const hasChromas = (currentSkin?.chromas?.length ?? 0) > 0;
 
-  const { pending: loading, run: runAction } = useRerollAction({
+  const { pending, run: runAction } = useRerollAction({
     canAct: canInteract,
     hasChromas,
     onChanged,
@@ -110,13 +99,13 @@ export default function RerollActions({
     }
 
     function onKey(e: KeyboardEvent) {
-      // `runAction` porte sa propre garde de re-entrance ; ici on ne teste que
-      // de quoi decider s'il faut consommer la touche.
-      if (!canInteract) return;
+      if (!inChampSelect) return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       if (isEditableTarget(e.target)) return;
       if (document.querySelector('[aria-modal="true"]')) return;
 
+      // `runAction` porte ses propres gardes (rien a relancer, relance en
+      // cours) : ici on ne decide que s'il faut consommer la touche.
       if (e.code === "Space") {
         if (
           focusFromTab &&
@@ -124,6 +113,8 @@ export default function RerollActions({
           e.target.closest("button, a")
         )
           return;
+        // Meme sans rien a relancer : Espace rappuierait sinon sur le bouton
+        // qu'on vient de cliquer, et "Keep this skin" deviendrait "Unlock".
         e.preventDefault();
         void runAction("both");
       } else if (e.code === "KeyS") {
@@ -137,330 +128,120 @@ export default function RerollActions({
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canInteract, hasChromas, runAction]);
+  }, [inChampSelect, hasChromas, runAction]);
 
-  // Message de statut quand on ne peut pas du tout interagir (pas connecté,
-  // pas en champ select, pas verrouillé). On remplace alors tout par un
-  // texte d'attente — le CTA hero doit rester engageant et pas grisé en
-  // permanence.
-  const statusMessage = !isConnected
-    ? "Waiting for League Client..."
-    : !inChampSelect
-    ? "Waiting for champion select..."
-    : !hasChampion
-    ? "Select a champion..."
-    : !isLocked
-    ? "Lock in your champion to reroll"
-    : matchLocked
-    ? "You're keeping this skin. Unlock it to reroll."
-    : null;
-
-  const teamButton = teamAction && (
-    <CTAAction
-      compact
-      className="col-start-2 row-start-1"
-      icon={<Sparkles className="h-5 w-5" aria-hidden />}
-      title={teamAction.label ?? "Reroll team"}
-      subtitle={
-        teamAction.label
-          ? "New team theme for everyone ready"
-          : "No team theme to roll"
-      }
-      onClick={teamAction.onClick}
-      loading={false}
-      disabled={!teamAction.label || externallyDisabled || !!loading}
-      reduced={!!reduced}
-    />
-  );
-
-  if (statusMessage) {
+  if (!isConnected || !inChampSelect) {
     return (
-      <div className="flex min-h-[84px] w-full flex-col items-center justify-center gap-4 text-sm text-muted">
-        <div className="flex items-center gap-2">
-          {!isConnected && (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          )}
-          <span>{statusMessage}</span>
-        </div>
-        {teamAction?.label && teamButton}
+      <div className="flex min-h-[52px] items-center justify-center gap-2 text-sm text-muted">
+        {!isConnected && (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+        )}
+        {isConnected
+          ? "Waiting for champion select..."
+          : "Waiting for League Client..."}
       </div>
     );
   }
 
-  // ---------- Bundles de props partagés entre layouts ----------
-  const skinProps = {
-    icon: <RefreshCw className="h-[18px] w-[18px]" aria-hidden />,
-    title: "Reroll skin",
-    subtitle: "Pick a random skin from your pool",
-    shortcut: "S",
-    onClick: () => runAction("skin"),
-    loading: loading === "skin",
-    disabled: externallyDisabled || (!!loading && loading !== "skin"),
-    reduced: !!reduced,
-  } as const;
+  const blocked = !canInteract || !!pending;
 
-  const chromaProps = {
-    icon: <Palette className="h-[18px] w-[18px]" aria-hidden />,
-    title: "Reroll chroma",
-    subtitle: hasChromas
-      ? "Cycle the palette of this skin"
-      : "This skin has no chromas",
-    shortcut: "C",
-    onClick: () => runAction("chroma"),
-    loading: loading === "chroma",
-    disabled:
-      !hasChromas || externallyDisabled || (!!loading && loading !== "chroma"),
-    dimmed: !hasChromas,
-    reduced: !!reduced,
-  } as const;
-
-  const bothBaseProps = {
-    title: "Reroll",
-    subtitle: "Fresh skin and chroma",
-    onClick: () => runAction("both"),
-    loading: loading === "both",
-    disabled: externallyDisabled || (!!loading && loading !== "both"),
-    reduced: !!reduced,
-    tooltip: "Reroll skin and chroma  ·  Space",
-    ariaLabel: "Reroll skin and chroma",
-    ariaKeyshortcuts: "Space",
-  } as const;
-
-  // ---------- Stacked CTA layout (multi-owner) ----------
-  if (teamButton) {
-    return (
-      <div className="grid grid-cols-[1fr_2fr_1fr] items-stretch gap-3">
-        {teamButton}
-
-        {/* Skin/Chroma spannent les 2 rangées + self-center : leur centre
-            vertical s'aligne sur le milieu du gap entre les 2 CTA centraux. */}
-        <SecondaryAction
-          {...skinProps}
-          className="col-start-1 row-span-2 row-start-1 self-center"
-        />
-        <CTAAction
-          {...bothBaseProps}
-          compact
-          className="col-start-2 row-start-2"
-          icon={<Dices className="h-5 w-5" aria-hidden />}
-          badge={
-            <CTABadge>
-              <span aria-hidden>⎵</span>
-              <span>Space</span>
-            </CTABadge>
-          }
-        />
-        <SecondaryAction
-          {...chromaProps}
-          className="col-start-3 row-span-2 row-start-1 self-center"
-        />
-      </div>
-    );
-  }
-
-  // ---------- Horizontal layout (Home + multi-member) ----------
   return (
-    <div className="flex flex-row items-stretch gap-3">
-      <SecondaryAction {...skinProps} className="flex-1" />
-      <CTAAction
-        {...bothBaseProps}
+    <div className="flex flex-wrap items-stretch gap-3">
+      {teamAction && (
+        <Button
+          className="w-full"
+          icon={<Sparkles className="h-5 w-5" aria-hidden />}
+          onClick={teamAction.onClick}
+          disabled={!teamAction.label || externallyDisabled || !!pending}
+        >
+          {teamAction.label ?? "Reroll team"}
+          <span className="block text-xs font-medium text-white/90">
+            {teamAction.label
+              ? "New team theme for everyone ready"
+              : "No team theme to roll"}
+          </span>
+        </Button>
+      )}
+
+      <Button
+        size="lg"
         className="flex-[2]"
-        icon={<Dices className="h-6 w-6" aria-hidden />}
-        badge={
-          <CTABadge>
-            <span aria-hidden>⎵</span>
-            <span>Space</span>
-          </CTABadge>
+        icon={<Dices className="h-5 w-5" aria-hidden />}
+        onClick={() => void runAction("both")}
+        loading={pending === "both"}
+        disabled={blocked}
+        title="New skin and chroma"
+        aria-label="Reroll skin and chroma"
+        aria-keyshortcuts="Space"
+      >
+        Reroll
+        <Shortcut>Space</Shortcut>
+      </Button>
+
+      <Button
+        variant="secondary"
+        className="flex-1"
+        icon={<RefreshCw className="h-4 w-4" aria-hidden />}
+        onClick={() => void runAction("skin")}
+        loading={pending === "skin"}
+        disabled={blocked}
+        title="New skin, without a chroma"
+        aria-label="Reroll skin only"
+        aria-keyshortcuts="S"
+      >
+        Skin only
+        <Shortcut>S</Shortcut>
+      </Button>
+
+      <Button
+        variant="secondary"
+        className="flex-1"
+        icon={<Palette className="h-4 w-4" aria-hidden />}
+        onClick={() => void runAction("chroma")}
+        loading={pending === "chroma"}
+        disabled={blocked || !hasChromas}
+        title={
+          hasChromas ? "New chroma for this skin" : "This skin has no chromas"
         }
-      />
-      <SecondaryAction {...chromaProps} className="flex-1" />
+        aria-label="Reroll chroma"
+        aria-keyshortcuts="C"
+      >
+        Chroma
+        <Shortcut>C</Shortcut>
+      </Button>
+
+      {/* Meme place pour la sortie que pour l'entree. */}
+      <Button
+        variant="secondary"
+        className="flex-1"
+        icon={
+          kept ? (
+            <LockOpen className="h-4 w-4" aria-hidden />
+          ) : (
+            <Lock className="h-4 w-4" aria-hidden />
+          )
+        }
+        onClick={() => setKept(!kept)}
+        disabled={!kept && !selection.skinId}
+        title={
+          kept
+            ? "Let rerolls and the team theme change it again"
+            : "Rerolls and the team theme won't change it this game"
+        }
+      >
+        {kept ? "Unlock" : "Keep this skin"}
+      </Button>
     </div>
   );
 }
 
-/* ---------- Sub-components (scoped to RerollActions) ---------- */
-
-function CTAAction({
-  icon,
-  title,
-  subtitle,
-  badge,
-  compact = false,
-  className,
-  onClick,
-  loading,
-  disabled,
-  reduced,
-  tooltip,
-  ariaLabel,
-  ariaKeyshortcuts,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  subtitle: string;
-  badge?: React.ReactNode;
-  /**
-   * `compact` réduit padding, taille d'icône et tailles de texte. À utiliser
-   * dans le layout diamond où la cell est étroite.
-   */
-  compact?: boolean;
-  /** Classes de positionnement/sizing imposées par le parent (flex-[2], col-start-2…). */
-  className?: string;
-  onClick: () => void;
-  loading: boolean;
-  disabled: boolean;
-  reduced: boolean;
-  tooltip?: string;
-  ariaLabel?: string;
-  ariaKeyshortcuts?: string;
-}) {
-  const isDisabled = loading || disabled;
+function Shortcut({ children }: { children: string }) {
   return (
-    <motion.button
-      type="button"
-      onClick={onClick}
-      disabled={isDisabled}
-      whileHover={reduced || isDisabled ? undefined : { y: -2 }}
-      whileTap={reduced || isDisabled ? undefined : { scale: 0.98 }}
-      transition={{ type: "spring", stiffness: 400, damping: 24 }}
-      title={tooltip}
-      aria-label={ariaLabel ?? title}
-      aria-keyshortcuts={ariaKeyshortcuts}
-      className={cn(
-        "shine group relative overflow-hidden rounded-3xl text-left text-white",
-        "bg-accent-cta",
-        "ring-1 ring-white/20 shadow-accent-glow hover:shadow-accent-glow-strong",
-        "transition-shadow duration-300",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
-        "disabled:cursor-not-allowed disabled:opacity-60",
-        compact ? "px-4 py-3" : "px-6 py-4",
-        className
-      )}
+    <kbd
+      aria-hidden
+      className="ml-2 rounded-md bg-black/25 px-1.5 py-0.5 font-sans text-xs font-semibold text-white/90 ring-1 ring-white/20"
     >
-      <div className={cn("flex items-center", compact ? "gap-3" : "gap-4")}>
-        <div
-          className={cn(
-            "flex shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25",
-            compact ? "h-9 w-9" : "h-12 w-12"
-          )}
-        >
-          {loading ? (
-            <Loader2
-              className={cn(
-                "animate-spin",
-                compact ? "h-5 w-5" : "h-6 w-6"
-              )}
-              aria-hidden
-            />
-          ) : (
-            icon
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col">
-          <span
-            className={cn(
-              "font-bold leading-tight",
-              compact ? "text-[14px]" : "text-[17px]"
-            )}
-          >
-            {title}
-          </span>
-          <span
-            className={cn(
-              "truncate leading-snug text-white/90",
-              compact ? "text-[11.5px]" : "text-[12.5px]"
-            )}
-          >
-            {subtitle}
-          </span>
-        </div>
-        {badge}
-      </div>
-    </motion.button>
-  );
-}
-
-function CTABadge({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="ml-auto hidden shrink-0 items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-1 text-[11px] font-semibold text-white/95 ring-1 ring-white/25 sm:inline-flex">
       {children}
-    </div>
-  );
-}
-
-function SecondaryAction({
-  icon,
-  title,
-  subtitle,
-  shortcut,
-  className,
-  onClick,
-  loading,
-  disabled,
-  dimmed = false,
-  reduced,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  subtitle: string;
-  shortcut: string;
-  /** Classes de positionnement/sizing imposées par le parent. */
-  className?: string;
-  onClick: () => void;
-  loading: boolean;
-  disabled: boolean;
-  dimmed?: boolean;
-  reduced: boolean;
-}) {
-  const isDisabled = loading || disabled;
-  return (
-    <motion.button
-      type="button"
-      onClick={onClick}
-      disabled={isDisabled}
-      whileHover={reduced || isDisabled ? undefined : { y: -2 }}
-      whileTap={reduced || isDisabled ? undefined : { scale: 0.98 }}
-      transition={{ type: "spring", stiffness: 400, damping: 24 }}
-      title={`${title}  ·  ${shortcut}`}
-      aria-label={title}
-      aria-keyshortcuts={shortcut}
-      className={cn(
-        "group relative overflow-hidden rounded-3xl px-4 py-4",
-        "glass border border-white/10 text-left text-ink/90",
-        "transition-colors duration-200",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/90 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
-        !isDisabled && "hover:border-white/20 hover:bg-white/[0.06] hover:text-white",
-        "disabled:cursor-not-allowed",
-        dimmed && "opacity-45",
-        !dimmed && isDisabled && "opacity-60",
-        className
-      )}
-    >
-      <div className="flex items-center gap-3">
-        <div
-          className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.04] ring-1 ring-white/10",
-            !dimmed && !isDisabled && "group-hover:bg-white/[0.08]"
-          )}
-        >
-          {loading ? (
-            <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden />
-          ) : (
-            icon
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col">
-          <span className="text-[14px] font-semibold leading-tight text-white">
-            {title}
-          </span>
-          <span className="truncate text-[12px] leading-snug text-white/55">
-            {subtitle}
-          </span>
-        </div>
-        <div className="ml-auto hidden shrink-0 items-center gap-1 rounded-md bg-white/[0.04] px-1.5 py-0.5 text-[10.5px] font-semibold text-white/55 ring-1 ring-white/10 sm:inline-flex">
-          {shortcut}
-        </div>
-      </div>
-    </motion.button>
+    </kbd>
   );
 }

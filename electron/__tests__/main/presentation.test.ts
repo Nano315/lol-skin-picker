@@ -14,7 +14,7 @@ const base: PresentationInput = {
   lcuConnected: true,
   phase: "Unknown",
   companionDismissed: false,
-  mainDismissed: false,
+  mainHiddenByApp: true,
 };
 
 const input = (over: Partial<PresentationInput> = {}): PresentationInput => ({
@@ -94,7 +94,7 @@ describe("computePresentation", () => {
     // Le sidecar n'est pas une extension permanente du client : il n'apparait
     // qu'en draft, y compris quand il est active.
     it.each(["Lobby", "Matchmaking", "ReadyCheck", "EndOfGame", "None"])(
-      "montre la principale en grand et pas le sidecar (%s)",
+      "rend la principale masquee par l'app, et pas le sidecar (%s)",
       (phase) => {
         expect(
           computePresentation(input({ phase, companionEnabled: true }))
@@ -106,20 +106,20 @@ describe("computePresentation", () => {
     );
   });
 
-  describe("croix de la fenetre principale", () => {
+  describe("fenetre principale fermee, reduite ou redimensionnee par le joueur", () => {
     it.each(["Lobby", "ReadyCheck", "ChampSelect", "EndOfGame"])(
-      "ne la fait pas revenir a l'etape suivante (%s)",
+      "la laisse comme elle est a l'etape suivante (%s)",
       (phase) => {
         expect(
-          computePresentation(input({ phase, mainDismissed: true }))
-        ).toEqual({ main: "hidden", companion: "hidden" });
+          computePresentation(input({ phase, mainHiddenByApp: false }))
+        ).toEqual({ main: "unchanged", companion: "hidden" });
       }
     );
 
     it("laisse le sidecar s'ouvrir en draft", () => {
       expect(
         computePresentation(
-          input({ phase: "ChampSelect", companionEnabled: true, mainDismissed: true })
+          input({ phase: "ChampSelect", companionEnabled: true, mainHiddenByApp: false })
         ).companion
       ).toBe("shown");
     });
@@ -129,8 +129,8 @@ describe("computePresentation", () => {
     const draft = { companionEnabled: true, phase: "ChampSelect" };
 
     it("retire le sidecar sans faire remonter la fenetre principale", () => {
-      // La principale est maximisee : la rouvrir recouvrirait la draft que
-      // l'utilisateur vient de demander a degager.
+      // La rouvrir recouvrirait la draft que l'utilisateur vient de demander a
+      // degager.
       expect(
         computePresentation(input({ ...draft, companionDismissed: true }))
       ).toEqual({ main: "hidden", companion: "hidden" });

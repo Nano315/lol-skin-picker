@@ -6,6 +6,7 @@ import {
   type GroupSkinOption,
 } from "@/features/roomsClient";
 import { teamActionLabel } from "@/features/premade/teamAction";
+import RollStatus from "@/components/skin/RollStatus";
 import { ColorSuggestionButton } from "./ColorSuggestionButton";
 import RerollActions from "./RerollActions";
 
@@ -26,12 +27,12 @@ type ControlBarProps = {
 /**
  * Multi-aware wrapper used in Rooms.
  *
- * Composé de 2 strates : strip de suggestions (membres uniquement), puis le
- * trio standard Reroll/Skin/Chroma — étendu en layout "diamond" côté owner
- * pour intégrer le bouton d'équipe (cf. RerollActions).
+ * Composé de 3 strates : strip de suggestions (membres uniquement), l'état du
+ * skin, puis la rangée d'actions, avec le bouton d'équipe côté owner (cf.
+ * RerollActions).
  *
- * En solo (Home) on n'utilise pas ControlBar — RerollActions est appelé
- * directement, sans bouton d'équipe.
+ * En solo (Home) on n'utilise pas ControlBar — RollStatus et RerollActions
+ * sont appelés directement, sans bouton d'équipe.
  */
 export default function ControlBar({
   phase,
@@ -105,7 +106,11 @@ export default function ControlBar({
         </div>
       )}
 
-      {/* ---------- Reroll trio (+ bouton d'équipe en owner) ---------- */}
+      {!notInChampSelect && status === "connected" && (
+        <RollStatus selection={selection} skins={skins} />
+      )}
+
+      {/* ---------- Actions (+ bouton d'équipe en owner) ---------- */}
       <RerollActions
         phase={phase}
         status={status}

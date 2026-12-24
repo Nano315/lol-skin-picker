@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { api } from "@/features/api";
 import { useGameflow } from "@/features/hooks/useGameflow";
 import { useOnboarding } from "./useOnboarding";
 import type { OnboardingKey } from "./onboardingStore";
@@ -31,9 +32,15 @@ export type CoachmarkKey = Exclude<
 /**
  * The coachmark of the current champion select, kept once dismissed so that the
  * next one waits for the next game. First ready wins; on a tie, effects run in
- * tree order: the page's own hint, then the floating lock's.
+ * call order.
  */
 let current: CoachmarkKey | null = null;
+
+// Pas dans l'effet : la page qui montrait la bulle est peut-etre fermee quand
+// la selection se termine.
+api.onPhase((phase) => {
+  if (phase !== "ChampSelect") current = null;
+});
 
 export function useCoachmark(key: CoachmarkKey, ready: boolean) {
   const { state, hydrated, markCompleted } = useOnboarding();
@@ -43,10 +50,9 @@ export function useCoachmark(key: CoachmarkKey, ready: boolean) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (!inChampSelect) current = null;
-    else if (wanted) current ??= key;
+    if (wanted) current ??= key;
     setVisible(wanted && current === key);
-  }, [inChampSelect, wanted, key]);
+  }, [wanted, key]);
 
   const dismiss = useCallback(async () => {
     await markCompleted(key);

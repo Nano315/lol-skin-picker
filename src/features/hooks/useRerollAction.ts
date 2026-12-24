@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { api } from "@/features/api";
+import type { RollState } from "@/features/types";
 
 /**
  * La machine a etats d'un reroll : garde de re-entrance, action en cours,
@@ -16,6 +17,10 @@ import { api } from "@/features/api";
  */
 
 export type RerollKind = "both" | "skin" | "chroma";
+
+/** Les etats ou relancer change quelque chose. */
+export const canReroll = (roll?: RollState) =>
+  roll === "applied" || roll === "refused" || roll === "paused";
 
 /** Anti-spam + temps de laisser l'animation de splash se jouer. */
 export const REROLL_COOLDOWN_MS = 450;

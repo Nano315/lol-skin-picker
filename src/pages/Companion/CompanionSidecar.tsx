@@ -2,16 +2,16 @@ import { useCallback } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Dices,
-  Hourglass,
   Lock,
+  LockOpen,
   Palette,
   RefreshCw,
   Sparkles,
-  Unlock,
   X,
 } from "lucide-react";
 
 import ChromaBalls from "@/components/skin/ChromaBalls";
+import RollStatus from "@/components/skin/RollStatus";
 import TitleBarButton from "@/components/layout/TitleBarButton";
 import { GlassCard } from "@/components/ui";
 import { api, companionApi } from "@/features/api";
@@ -21,9 +21,10 @@ import { useConnection } from "@/features/hooks/useConnection";
 import { useGameflow } from "@/features/hooks/useGameflow";
 import { useOwnedSkins } from "@/features/hooks/useOwnedSkins";
 import { useSelection } from "@/features/hooks/useSelection";
-import type { Selection } from "@/features/types";
+import type { OwnedSkin, Selection } from "@/features/types";
 import { useMatchLock } from "@/features/matchLock/useMatchLock";
 import {
+  canReroll,
   useRerollAction,
   type RerollKind,
 } from "@/features/hooks/useRerollAction";
@@ -36,11 +37,11 @@ import { cn } from "@/lib/utils";
  *
  * Il s'ouvre des l'entree en champ select, AVANT le pick : attendre que la
  * fenetre apparaisse au moment ou on verrouille couterait les quelques
- * secondes qui comptent. Il traverse donc trois etats, du plus vide au plus
- * complet : pas encore de champion -> champion pick mais pas verrouille ->
- * verrouille, tout est actionnable.
+ * secondes qui comptent. Ce qu'il attend, ce qu'il fait et ce qui vient de se
+ * passer, c'est `RollStatus` qui le dit, avec les memes phrases que la fenetre
+ * principale.
  *
- * Les trois etats vivent dans UNE carte, jamais dans une zone a bords flous :
+ * Tout vit dans UNE carte, jamais dans une zone a bords flous :
  * un bloc pleine largeur qui se fond dans le fond n'a pas de contour, et un
  * etat vide sans contour ressemble a un chargement rate. La carte est celle de
  * l'app (`GlassCard`), pas une imitation.
@@ -59,29 +60,22 @@ export default function CompanionSidecar() {
   const hotkeys = useCompanionHotkeys();
   const reduced = useReducedMotion();
 
-  const hasChampion = selection.championId !== 0;
-  const championLocked = hasChampion && selection.locked;
-
   const activeSkin = skins.find((s) => s.id === selection.skinId);
   const chromas = activeSkin?.chromas ?? [];
   const activeChroma = chromas.find((c) => c.id === selection.chromaId);
   const hasChromas = chromas.length > 0;
+  const canRoll =
+    status === "connected" && canReroll(selection.roll) && !matchLocked;
 
   const refreshSelection = useCallback(async () => {
     setSelection(await api.getSelection());
   }, [setSelection]);
 
   const { pending, run: runAction } = useRerollAction({
-    canAct: status === "connected" && championLocked && !matchLocked,
+    canAct: canRoll,
     hasChromas,
     onChanged: refreshSelection,
   });
-
-  // Le `!pending` n'entre pas dans la garde du hook (il porte deja son propre
-  // verrou) mais bien dans l'affichage : pendant un reroll, les boutons sont
-  // grises.
-  const canAct =
-    status === "connected" && championLocked && !matchLocked && !pending;
 
   async function selectChroma(variantId: number) {
     // variantId = skinId (base) OU chromaId — meme IPC dans les deux cas.
@@ -103,8 +97,8 @@ export default function CompanionSidecar() {
       <div className="flex min-h-0 flex-1 px-3">
         <PreviewCard
           selection={selection}
-          championLocked={championLocked}
-          hasChampion={hasChampion}
+          skins={skins}
+          shortcut={hotkeys.both}
           skinName={activeSkin?.name}
           chromaLabel={
             activeChroma ? extractChromaColor(activeChroma.name) : "Default"
@@ -113,10 +107,7 @@ export default function CompanionSidecar() {
         />
       </div>
 
-      {/* Rangee de chromas. Reservee au champion verrouille : avant ca le LCU
-          ne donne pas de skin exploitable, et une rangee qui apparait puis
-          disparait ferait sauter la mise en page en pleine draft. */}
-      {championLocked && hasChromas && (
+      {hasChromas && (
         <div className="shrink-0 px-3 pt-3">
           <ChromaBalls
             championId={selection.championId}
@@ -124,7 +115,7 @@ export default function CompanionSidecar() {
             chromas={chromas}
             currentChromaId={selection.chromaId}
             onSelect={(id) => void selectChroma(id)}
-            disabled={matchLocked || !!pending}
+            disabled={matchLocked || selection.roll === "rolling"}
           />
         </div>
       )}
@@ -132,7 +123,9 @@ export default function CompanionSidecar() {
       {room?.inRoom && <TeamStrip room={room} />}
 
       <Actions
-        canAct={!!canAct}
+        // Le hook porte deja son propre verrou pendant un reroll : `!pending`
+        // ne sert qu'a griser les boutons.
+        canAct={canRoll && !pending}
         pending={pending}
         hasChromas={hasChromas}
         onAction={(kind) => void runAction(kind)}
@@ -144,6 +137,7 @@ export default function CompanionSidecar() {
       <Footer
         phase={phase}
         matchLocked={matchLocked}
+        hasSkin={!!selection.skinId}
         onToggleLock={() => setMatchLocked(!matchLocked)}
       />
     </div>
@@ -183,18 +177,16 @@ function TitleBar() {
 
 function PreviewCard({
   selection,
-  championLocked,
-  hasChampion,
+  skins,
+  shortcut,
   skinName,
   chromaLabel,
   reduced,
 }: {
-  selection: Pick<
-    Selection,
-    "championId" | "championAlias" | "championName" | "skinId"
-  >;
-  championLocked: boolean;
-  hasChampion: boolean;
+  selection: Selection;
+  skins: OwnedSkin[];
+  /** Raccourci global qui relance, ou null s'il n'est pas actif. */
+  shortcut: string | null;
   skinName?: string;
   chromaLabel: string;
   reduced: boolean;
@@ -213,7 +205,7 @@ function PreviewCard({
    * (~0.6) est proche du sien (0.55) : le recadrage restant est marginal.
    */
   const artUrl =
-    championLocked && selection.skinId && selection.championAlias
+    selection.skinId && selection.championAlias
       ? championArtUrl(
           "loading",
           selection.championAlias,
@@ -245,45 +237,41 @@ function PreviewCard({
             exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 1.01 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           />
-        ) : (
-          <motion.div
-            key={hasChampion ? "locking" : "picking"}
-            className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-5 text-center"
-            initial={reduced ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-          >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/45">
-              <Hourglass className="h-5 w-5" aria-hidden />
-            </span>
-            <div>
-              <p className="m-0 text-[12.5px] font-semibold text-white/80">
-                {hasChampion ? "Lock in your pick" : "Waiting for your pick"}
-              </p>
-              <p className="m-0 mt-1.5 text-[11px] leading-relaxed text-white/55">
-                {hasChampion
-                  ? "Rerolls unlock once your champion is locked."
-                  : "Your skin shows up here as soon as you lock in."}
-              </p>
-            </div>
-          </motion.div>
-        )}
+        ) : null}
       </AnimatePresence>
 
       {/* Legende posee SUR le splash plutot qu'en dessous : ca rend la hauteur
-          gagnee au splash, et ca evite de dupliquer le message d'attente une
-          seconde fois hors de la carte. */}
-      {artUrl && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-3 pb-2.5 pt-12">
-          <p className="m-0 truncate text-[14.5px] font-extrabold leading-tight tracking-[-0.015em] text-white">
-            {skinName ?? "Loading…"}
-          </p>
-          <p className="m-0 mt-1 truncate text-[11px] text-white/60">
-            {selection.championName} · {chromaLabel}
-          </p>
-        </div>
-      )}
+          gagnee au splash. Sans skin, la phrase d'etat occupe la carte. */}
+      <div
+        className={cn(
+          "absolute inset-x-0 bottom-0 flex flex-col px-3 pb-3",
+          selection.skinId
+            ? "bg-gradient-to-t from-black via-black/75 to-transparent pt-14"
+            : "top-0 items-center justify-center px-5 text-center"
+        )}
+      >
+        {skinName && (
+          <>
+            <p className="m-0 truncate text-[14.5px] font-extrabold leading-tight tracking-[-0.015em] text-white">
+              {skinName}
+            </p>
+            <p className="m-0 mt-1 truncate text-xs text-white/75">
+              {selection.championName} · {chromaLabel}
+            </p>
+          </>
+        )}
+        <RollStatus
+          selection={selection}
+          skins={skins}
+          shortcut={shortcut}
+          className={cn(
+            "text-[13px] leading-5",
+            selection.skinId
+              ? "mt-2"
+              : "[&_svg]:mx-auto [&_svg]:mb-3 [&_svg]:block [&_svg]:h-6 [&_svg]:w-6"
+          )}
+        />
+      </div>
     </GlassCard>
   );
 }
@@ -506,10 +494,13 @@ function SecondaryAction({
 function Footer({
   phase,
   matchLocked,
+  hasSkin,
   onToggleLock,
 }: {
   phase: string;
   matchLocked: boolean;
+  /** Sans skin, il n'y a rien a garder. */
+  hasSkin: boolean;
   onToggleLock: () => void;
 }) {
   return (
@@ -520,10 +511,16 @@ function Footer({
       <button
         type="button"
         onClick={onToggleLock}
-        title="Rerolls and the team theme won't change it this game"
+        disabled={!matchLocked && !hasSkin}
+        title={
+          matchLocked
+            ? "Let rerolls and the team theme change it again"
+            : "Rerolls and the team theme won't change it this game"
+        }
         className={cn(
           "ml-auto flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1",
           "text-[10.5px] font-semibold transition-colors duration-150",
+          "disabled:cursor-not-allowed disabled:opacity-40",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/80",
           matchLocked
             ? "border-accent/45 bg-accent/20 text-accent-light"
@@ -531,9 +528,9 @@ function Footer({
         )}
       >
         {matchLocked ? (
-          <Lock className="h-3 w-3" aria-hidden />
+          <LockOpen className="h-3 w-3" aria-hidden />
         ) : (
-          <Unlock className="h-3 w-3" aria-hidden />
+          <Lock className="h-3 w-3" aria-hidden />
         )}
         {matchLocked ? "Unlock" : "Keep this skin"}
       </button>

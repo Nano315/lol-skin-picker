@@ -650,7 +650,8 @@ export function PremadePage() {
                 <CardHeader
                   eyebrow="Actions"
                   title="Room controls"
-                  trailing={<AutoRollPill />}
+                  // Dans le coin, pas centre contre la pile de titres.
+                  trailing={<AutoRollPill className="-mt-1 self-start" />}
                 />
                 <div className="relative flex flex-col gap-3">
                   {isSyncing && (

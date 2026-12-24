@@ -41,7 +41,7 @@ describe("useCoachmark", () => {
     render(
       <>
         <Hint id="rerollCoachSeen" />
-        <Hint id="matchLockCoachSeen" />
+        <Hint id="companionCoachSeen" />
       </>
     );
     await phase("ChampSelect");
@@ -52,6 +52,6 @@ describe("useCoachmark", () => {
 
     await phase("InProgress");
     await phase("ChampSelect");
-    expect(shown()).toEqual(["matchLockCoachSeen"]);
+    expect(shown()).toEqual(["companionCoachSeen"]);
   });
 });

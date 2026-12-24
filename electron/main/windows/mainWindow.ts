@@ -1,13 +1,15 @@
 import { BrowserWindow, app } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { mainStartBounds } from "./bounds";
 import { getDevServerUrl } from "./harden";
+import type { Settings } from "../settings";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const MIN_WIDTH = 900;
-const MIN_HEIGHT = 645;
+const MIN_HEIGHT = 540;
 
 let win: BrowserWindow | null = null;
 
@@ -26,10 +28,9 @@ function getIconPath() {
   return path.join(process.cwd(), "public", "icon.ico");
 }
 
-export async function createMainWindow() {
+export async function createMainWindow(settings: Settings) {
   win = new BrowserWindow({
-    width: 1280,
-    height: 720,
+    ...mainStartBounds(settings),
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
     resizable: true,

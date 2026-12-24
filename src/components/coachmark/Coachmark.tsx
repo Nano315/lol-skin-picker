@@ -1,7 +1,7 @@
 /**
  * Coachmark — small absolute-positioned callout that points at a UI target.
  *
- * Used for one-shot couche-3 hints (Reroll, Match Lock, Synergy panel). The
+ * Used for one-shot couche-3 hints (Reroll, Companion, Synergy panel). The
  * parent decides where to anchor (via `className`) — this component is
  * presentation-only and doesn't measure the target itself, which keeps it
  * lightweight and avoids layout thrash from observers.
@@ -88,16 +88,13 @@ export function Coachmark({
           exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: 6 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           className={cn(
-            // `w-[280px]` is intentional, not `max-w-[280px]`. Some parents
-            // (like the floating MatchControls container, ~48px wide because
-            // its only non-absolute child is the lock button) trigger CSS
-            // shrink-to-fit on absolutely-positioned children and the
-            // coachmark collapses to the width of its longest word. Fixed
-            // width keeps the layout predictable across every anchor.
+            // `w-[280px]` is intentional, not `max-w-[280px]`: under a narrow
+            // parent, an absolutely-positioned callout would shrink to the
+            // width of its longest word.
             //
             // Default `relative` so the arrow (absolute child of the
             // callout) anchors to the callout itself. Consumers that want
-            // an out-of-flow callout (e.g. anchored to a floating widget)
+            // an out-of-flow callout (e.g. on the Solo skin preview)
             // pass `absolute ...` in `className` and twMerge replaces
             // `relative` with `absolute`. This avoids the previous bug
             // where rerollCoach / synergyCoach were `absolute` below the

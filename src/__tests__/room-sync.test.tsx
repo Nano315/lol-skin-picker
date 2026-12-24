@@ -155,6 +155,16 @@ describe("synchro de la room, hors de la page Premade", () => {
     expect(sent("owned-options")).toEqual([]);
   });
 
+  it("n'envoie pas l'id negatif d'un champion encore cache, que le serveur refuse", async () => {
+    await join();
+    await connect();
+    server.emit.mockClear();
+    await select({ championId: -3, championAlias: "" });
+    expect(sent("update-selection")).toEqual([
+      expect.objectContaining({ championId: 0 }),
+    ]);
+  });
+
   it("repond « aucun skin » au lieu de laisser l'equipe attendre", async () => {
     await join();
     await connect();

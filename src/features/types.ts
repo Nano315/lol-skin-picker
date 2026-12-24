@@ -1,3 +1,14 @@
+/** Ou en est le skin du joueur (cf. `RollState` dans skins.service.ts). */
+export type RollState =
+  | "waiting"
+  | "hidden"
+  | "rolling"
+  | "applied"
+  | "nothing-to-roll"
+  | "refused"
+  | "paused"
+  | "kept";
+
 export type Selection = {
   championId: number;
   championAlias: string;
@@ -7,6 +18,10 @@ export type Selection = {
   locked: boolean;
   /** Les skins de ce champion sont connus : une liste vide veut dire "aucun". */
   skinsLoaded?: boolean;
+  roll?: RollState;
+  /** Skin que LoL vient de refuser, pour "Try again". 0 : aucun. */
+  refusedSkinId?: number;
+  autoRoll?: boolean;
 };
 
 // LCU Identity & Friends types

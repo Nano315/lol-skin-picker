@@ -377,7 +377,6 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
     if (w.isMinimized()) w.restore();
     w.show();
     w.focus();
-    w.maximize();
   };
 
   const hideWindow = () => {

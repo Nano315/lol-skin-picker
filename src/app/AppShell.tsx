@@ -2,7 +2,6 @@ import { RouterProvider } from "react-router-dom";
 import { router } from "./routes";
 import { useSyncPrefsWithBackend } from "@/features/hooks/useSyncPrefsWithBackend";
 import MascotsLayer from "@/components/overlays/MascotsLayer";
-import MatchControls from "@/components/overlays/MatchControls";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { RoomsClientConnector } from "./RoomsClientConnector";
 import { IdentityConnector } from "./IdentityConnector";
@@ -161,7 +160,6 @@ export default function AppShell() {
       <div>
         <RouterProvider router={router} />
         <MascotsLayer />
-        <MatchControls />
       </div>
     </ToastProvider>
   );

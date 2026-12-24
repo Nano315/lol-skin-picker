@@ -7,8 +7,9 @@ vi.mock("@/features/api", () => ({
 }));
 
 import RerollActions from "@/components/controls/RerollActions";
+import type { RollState } from "@/features/types";
 
-function setup(extra?: React.ReactNode) {
+function setup(extra?: React.ReactNode, roll: RollState = "applied") {
   render(
     <>
       <button>Auto-roll</button>
@@ -24,6 +25,7 @@ function setup(extra?: React.ReactNode) {
           skinId: 103001,
           chromaId: 0,
           locked: true,
+          roll,
         }}
         skins={[]}
         onChanged={() => {}}
@@ -65,6 +67,21 @@ describe("Espace pendant la selection", () => {
     expect(pressSpace(button)).toBe(true);
     await waitFor(() => expect(rerollSkin).toHaveBeenCalledTimes(1));
   });
+
+  it.each(["waiting", "hidden", "rolling", "nothing-to-roll", "kept"] as const)(
+    "ne relance pas quand il n'y a rien a relancer (%s)",
+    (roll) => {
+      setup(undefined, roll);
+      const lock = screen.getByRole("button", { name: "Keep this skin" });
+      fireEvent.pointerDown(lock);
+      // La touche ne doit pas non plus rappuyer sur le bouton clique.
+      expect(pressSpace(lock)).toBe(true);
+      expect(rerollSkin).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole("button", { name: "Reroll skin and chroma" })
+      ).toBeDisabled();
+    }
+  );
 
   it("ne fait rien derriere une fenetre modale", () => {
     setup(<div role="dialog" aria-modal="true" />);
