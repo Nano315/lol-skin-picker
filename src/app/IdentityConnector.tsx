@@ -14,7 +14,7 @@ import { presenceStore } from "@/features/presence/presenceStore";
  * Handles:
  * - Identity socket connection lifecycle
  * - Presence events (friend-online/offline) -> presenceStore
- * - Invitation events -> invitationStore
+ * - Invitation events -> invitationStore, closed once we or the friend are in
  */
 export function IdentityConnector() {
   const { status } = useConnection();
@@ -61,6 +61,7 @@ export function IdentityConnector() {
     // Invite callbacks -> invitationStore (Story 4.10: centralized ALL callbacks here)
     roomsClient.setInviteCallbacks({
       onInviteReceived: (fromPuuid: string, fromName: string, roomCode: string) => {
+        if (roomsClient.getCurrentRoom()?.code === roomCode) return;
         const invitation: Invitation = {
           fromPuuid,
           fromName,
@@ -89,14 +90,25 @@ export function IdentityConnector() {
           }
         }
       },
-      onInviteSent: (targetPuuid: string) => {
-        invitationStore.recordSentInvite(targetPuuid);
-      },
-      onInviteFailed: (reason) => {
-        invitationStore.recordFailedInvite(null, reason);
-      },
+      onInviteSent: (targetPuuid) =>
+        invitationStore.updateSent(targetPuuid, { status: "sent" }),
+      onInviteDeclined: (targetPuuid) =>
+        invitationStore.updateSent(targetPuuid, { status: "declined" }),
+      onInviteFailed: (reason, targetPuuid) =>
+        invitationStore.failSent(reason, targetPuuid),
+      onInviteClosed: (roomCode) => invitationStore.removeRoom(roomCode),
     });
   }, []);
+
+  useEffect(
+    () =>
+      roomsClient.subscribe((room) => {
+        if (!room) return;
+        invitationStore.removeRoom(room.code);
+        invitationStore.forgetSent(room.members.map((m) => m.name));
+      }),
+    []
+  );
 
   // Connect and identify when LCU is connected and we have identity
   useEffect(() => {

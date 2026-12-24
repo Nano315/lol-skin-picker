@@ -69,7 +69,7 @@ export default function RollStatus({
         <Button
           variant="secondary"
           size="sm"
-          className="min-h-8 shrink-0"
+          className="shrink-0"
           onClick={() => void api.applySkinId(refusedSkinId)}
         >
           Try again

@@ -12,6 +12,7 @@ import {
 
 import ChromaBalls from "@/components/skin/ChromaBalls";
 import RollStatus from "@/components/skin/RollStatus";
+import { PlayerRow } from "@/components/rooms/PlayerRow";
 import TitleBarButton from "@/components/layout/TitleBarButton";
 import { GlassCard } from "@/components/ui";
 import { api, companionApi } from "@/features/api";
@@ -89,38 +90,40 @@ export default function CompanionSidecar() {
     <div className="flex h-screen w-screen flex-col overflow-hidden border-l border-accent/30 bg-bg bg-glow-radial text-ink">
       <TitleBar />
 
-      {/* min-h-0 : sans ca, un enfant en flex-1 refuse de descendre sous sa
-          hauteur de contenu et la carte deborde au lieu de se comprimer.
+      {/* Fenetre trop basse pour tout montrer : c'est ici qu'on defile, les
+          actions en dessous restent toujours visibles.
           Rythme vertical : chaque bloc porte sa propre marge HAUTE, jamais
           basse — les blocs qui suivent sont conditionnels (chromas, equipe) et
           des marges basses cumuleraient des trous variables. */}
-      <div className="flex min-h-0 flex-1 px-3">
-        <PreviewCard
-          selection={selection}
-          skins={skins}
-          shortcut={hotkeys.both}
-          skinName={activeSkin?.name}
-          chromaLabel={
-            activeChroma ? extractChromaColor(activeChroma.name) : "Default"
-          }
-          reduced={!!reduced}
-        />
-      </div>
-
-      {hasChromas && (
-        <div className="shrink-0 px-3 pt-3">
-          <ChromaBalls
-            championId={selection.championId}
-            skinId={selection.skinId}
-            chromas={chromas}
-            currentChromaId={selection.chromaId}
-            onSelect={(id) => void selectChroma(id)}
-            disabled={matchLocked || selection.roll === "rolling"}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="flex flex-1 px-3">
+          <PreviewCard
+            selection={selection}
+            skins={skins}
+            shortcut={hotkeys.both}
+            skinName={activeSkin?.name}
+            chromaLabel={
+              activeChroma ? extractChromaColor(activeChroma.name) : "Default"
+            }
+            reduced={!!reduced}
           />
         </div>
-      )}
 
-      {room?.inRoom && <TeamStrip room={room} />}
+        {hasChromas && (
+          <div className="shrink-0 px-3 pt-3">
+            <ChromaBalls
+              championId={selection.championId}
+              skinId={selection.skinId}
+              chromas={chromas}
+              currentChromaId={selection.chromaId}
+              onSelect={(id) => void selectChroma(id)}
+              disabled={matchLocked || selection.roll === "rolling"}
+            />
+          </div>
+        )}
+
+        {room && <TeamStrip room={room} />}
+      </div>
 
       <Actions
         // Le hook porte deja son propre verrou pendant un reroll : `!pending`
@@ -220,7 +223,7 @@ function PreviewCard({
     // carte n'est pas cliquable ici.
     <GlassCard
       hover={false}
-      className="flex min-h-[150px] flex-1 rounded-2xl bg-white/[0.015] p-0"
+      className="flex flex-1 rounded-2xl bg-white/[0.015] p-0"
     >
       <AnimatePresence mode="wait" initial={false}>
         {artUrl ? (
@@ -241,13 +244,14 @@ function PreviewCard({
       </AnimatePresence>
 
       {/* Legende posee SUR le splash plutot qu'en dessous : ca rend la hauteur
-          gagnee au splash. Sans skin, la phrase d'etat occupe la carte. */}
+          gagnee au splash. Dans le flux, pour que la carte ne soit jamais plus
+          petite que son texte. Sans skin, la phrase d'etat occupe la carte. */}
       <div
         className={cn(
-          "absolute inset-x-0 bottom-0 flex flex-col px-3 pb-3",
+          "relative flex w-full min-w-0 flex-col px-3 pb-3",
           selection.skinId
-            ? "bg-gradient-to-t from-black via-black/75 to-transparent pt-14"
-            : "top-0 items-center justify-center px-5 text-center"
+            ? "mt-auto bg-gradient-to-t from-black via-black/75 to-transparent pt-10"
+            : "items-center justify-center px-5 pt-3 text-center"
         )}
       >
         {skinName && (
@@ -279,80 +283,27 @@ function PreviewCard({
 /* ---------- Bande d'equipe (premade) ---------- */
 
 /**
- * Liste verticale plutot qu'une rangee d'avatars : a 300 px de large, cinq
- * pastilles cote a cote ne laissaient pas la place aux pseudos, et savoir QUI
+ * La phrase et les lignes de la fenetre principale, sans les skins : savoir QUI
  * n'a pas encore verrouille vaut mieux que savoir combien.
  *
- * Lecture seule. Kick, invitations et selecteurs de synergie restent dans la
- * grande fenetre : le sidecar n'est pas une seconde app.
+ * Lecture seule. Expulsion, invitations et choix du theme restent dans la grande
+ * fenetre : le sidecar n'est pas une seconde app.
  */
 function TeamStrip({ room }: { room: CompanionRoomState }) {
   return (
-    <div className="mt-3 shrink-0 border-y border-white/[0.06] bg-white/[0.012]">
-      <div className="flex items-center gap-2 px-3 pb-1 pt-2">
-        <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/55">
-          Team
-        </span>
-        {room.synergyColor && (
-          <span className="ml-auto flex items-center gap-1.5 text-[10.5px] font-bold">
-            <span
-              className="h-2.5 w-2.5 rounded-full ring-1 ring-white/40"
-              style={{ background: room.synergyColor }}
-              aria-hidden
-            />
-            <span className="text-white/70">
-              {room.synergyCount}/{room.readyCount}
-            </span>
-          </span>
-        )}
-      </div>
-
-      <ul className="m-0 list-none p-0 pb-2">
-        {room.members.map((m) => (
-          <li
-            key={m.id}
-            className="flex items-center gap-2.5 px-3 py-[3px]"
-          >
-            <span
-              className={cn(
-                "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold uppercase",
-                m.ready
-                  ? "border-emerald-400/60 bg-emerald-500/10 text-emerald-100"
-                  : "border-white/15 bg-white/[0.04] text-white/55"
-              )}
-              aria-hidden
-            >
-              {m.name.slice(0, 1)}
-            </span>
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate text-[11.5px] font-semibold",
-                m.ready ? "text-white/85" : "text-white/55"
-              )}
-            >
-              {m.name}
-            </span>
-            {m.isSelf && (
-              <span className="shrink-0 rounded-full border border-accent/35 bg-accent/15 px-1.5 py-px text-[8.5px] font-extrabold tracking-[0.1em] text-accent-light">
-                YOU
-              </span>
-            )}
-            {m.lockedSkin && (
-              <Lock className="h-3 w-3 shrink-0 text-accent" aria-hidden />
-            )}
-            {m.inSynergy && room.synergyColor ? (
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/35"
-                style={{ background: room.synergyColor }}
-                aria-hidden
-              />
-            ) : (
-              <span className="h-2.5 w-2.5 shrink-0" aria-hidden />
-            )}
-          </li>
+    <section
+      aria-label="Team"
+      className="mt-3 shrink-0 border-y border-white/[0.06] bg-white/[0.012] px-3 py-2.5 text-xs"
+    >
+      <p role="status" className="m-0 text-[13px] font-semibold leading-5 text-white">
+        {room.sentence}
+      </p>
+      <ul className="m-0 mt-1 list-none p-0">
+        {room.members.map((player) => (
+          <PlayerRow key={player.id} player={player} className="min-h-7" />
         ))}
       </ul>
-    </div>
+    </section>
   );
 }
 

@@ -10,6 +10,8 @@ import type {
   RoomInviteReceivedPayload,
   InviteSentPayload,
   InviteFailedPayload,
+  InviteDeclinedPayload,
+  RoomInviteClosedPayload,
   InviteFailureReason,
 } from "./types";
 import { errorText } from "./utils/errorMessages";
@@ -21,7 +23,7 @@ const ROOMS_SERVER_URL = import.meta.env.VITE_ROOMS_SERVER_URL;
 const log = window.log;
 
 // Socket.io Event Versioning
-const CLIENT_VERSION = 3;
+const CLIENT_VERSION = 4;
 
 if (!ROOMS_SERVER_URL) {
   log.warn("[roomsClient] No ROOMS_SERVER_URL configured, requests will fail.");
@@ -81,6 +83,8 @@ export type RoomMember = {
   options?: GroupSkinOption[];
   /** v3+: this member has held their skin for the current match. */
   lockedSkin?: boolean;
+  /** v4+ : connexion perdue, le joueur peut encore revenir. */
+  away?: boolean;
 };
 
 /** Raison d'un `room-closed` -> code d'erreur montre au joueur. */
@@ -99,7 +103,14 @@ export type RoomState = {
     colors: ColorSynergy[];
     skinLines: SkinLineSynergy[]; // Story 6.2
   };
+  /** Theme applique a l'equipe, jusqu'au prochain changement de champion. */
+  activeSynergy?: {
+    type: "sameColor" | "skinLine";
+    color?: string;
+    skinLineId?: number;
+    skinLineName?: string;
   };
+};
 
 /** Toutes les combinaisons skin/chroma possedees sur le champion lock. */
 export type GroupSkinOption = {
@@ -114,6 +125,15 @@ export type OwnedOptionsPayload = {
   championId: number;
   championAlias: string;
   options: GroupSkinOption[];
+};
+
+type InviteCallbacks = {
+  onInviteSent?: (targetPuuid: string) => void;
+  /** `targetPuuid` : seulement si rien n'est parti ; le serveur, lui, ne le dit pas. */
+  onInviteFailed?: (reason: InviteFailureReason, targetPuuid?: string) => void;
+  onInviteReceived?: (fromPuuid: string, fromName: string, roomCode: string) => void;
+  onInviteDeclined?: (targetPuuid: string) => void;
+  onInviteClosed?: (roomCode: string) => void;
 };
 
 class RoomsClient {
@@ -156,11 +176,7 @@ class RoomsClient {
   } = {};
 
   // --- Room Invitation System (Story 4.5) ---
-  private inviteCallbacks: {
-    onInviteSent?: (targetPuuid: string) => void;
-    onInviteFailed?: (reason: InviteFailureReason) => void;
-    onInviteReceived?: (fromPuuid: string, fromName: string, roomCode: string) => void;
-  } = {};
+  private inviteCallbacks: InviteCallbacks = {};
 
   // ---- helpers de state global ----
   private emitRoom(room: RoomState | null) {
@@ -275,6 +291,15 @@ class RoomsClient {
       };
       log.error("[roomsClient] Room request refused", { path, status: res.status, msg: error.message });
       throw error;
+    }
+
+    // Rejoindre d'abord, quitter ensuite : un refus laisse le joueur ou il est.
+    // Nouveau socket obligatoire : en se fermant, l'ancienne room deconnecte
+    // ceux qui y sont encore. `playerState` reste, la nouvelle room l'attend.
+    if (this.isJoined()) {
+      this.send("leave-room", {});
+      this.socket?.disconnect();
+      this.socket = null;
     }
 
     this.roomId = data.roomId;
@@ -462,6 +487,18 @@ class RoomsClient {
     }
   }
 
+  /** Chef seulement. `sourceMemberId` : le joueur qui l'a suggere, pour le prevenir. */
+  applyTheme(
+    { color, skinLineId }: { color?: string; skinLineId?: number },
+    sourceMemberId?: string
+  ) {
+    if (color) {
+      this.requestGroupReroll({ type: "sameColor", color, sourceMemberId });
+    } else if (skinLineId) {
+      this.applySkinLineSynergy(skinLineId);
+    }
+  }
+
   /**
    * Suggests a color to the room owner.
    * Returns a promise that resolves on success or rejects on failure.
@@ -595,7 +632,7 @@ class RoomsClient {
 
     // Invite event listeners (Story 4.5)
     this.identitySocket.on("invite-sent", (payload: InviteSentPayload) => {
-      log.info("[roomsClient] Invite sent successfully", { targetPuuid: payload.targetPuuid });
+      log.info("[roomsClient] Invite sent successfully", { targetPuuid: redactPuuid(payload.targetPuuid) });
       this.inviteCallbacks.onInviteSent?.(payload.targetPuuid);
     });
 
@@ -606,11 +643,21 @@ class RoomsClient {
 
     this.identitySocket.on("room-invite-received", (payload: RoomInviteReceivedPayload) => {
       log.info("[roomsClient] Received room invite", {
-        fromPuuid: payload.fromPuuid,
-        fromName: payload.fromName,
+        fromPuuid: redactPuuid(payload.fromPuuid),
+        fromName: redactName(payload.fromName),
         roomCode: payload.roomCode,
       });
       this.inviteCallbacks.onInviteReceived?.(payload.fromPuuid, payload.fromName, payload.roomCode);
+    });
+
+    this.identitySocket.on("invite-declined", (payload: InviteDeclinedPayload) => {
+      log.info("[roomsClient] Invite declined", { targetPuuid: redactPuuid(payload.targetPuuid) });
+      this.inviteCallbacks.onInviteDeclined?.(payload.targetPuuid);
+    });
+
+    this.identitySocket.on("room-invite-closed", (payload: RoomInviteClosedPayload) => {
+      log.info("[roomsClient] Invited room closed", { roomCode: payload.roomCode });
+      this.inviteCallbacks.onInviteClosed?.(payload.roomCode);
     });
   }
 
@@ -673,11 +720,7 @@ class RoomsClient {
   /**
    * Set callbacks for invitation events
    */
-  setInviteCallbacks(callbacks: {
-    onInviteSent?: (targetPuuid: string) => void;
-    onInviteFailed?: (reason: InviteFailureReason) => void;
-    onInviteReceived?: (fromPuuid: string, fromName: string, roomCode: string) => void;
-  }) {
+  setInviteCallbacks(callbacks: InviteCallbacks) {
     this.inviteCallbacks = callbacks;
   }
 
@@ -687,12 +730,17 @@ class RoomsClient {
   sendRoomInvite(targetPuuid: string, roomCode: string) {
     if (!this.identitySocket?.connected) {
       log.warn("[roomsClient] Cannot send invite: identity socket not connected");
-      this.inviteCallbacks.onInviteFailed?.("not_identified");
+      this.inviteCallbacks.onInviteFailed?.("not_identified", targetPuuid);
       return;
     }
 
-    log.info("[roomsClient] Sending room invite", { targetPuuid, roomCode });
+    log.info("[roomsClient] Sending room invite", { targetPuuid: redactPuuid(targetPuuid), roomCode });
     this.identitySocket.emit("send-room-invite", { targetPuuid, roomCode });
+  }
+
+  /** Dit a l'ami que c'est non, au lieu de le laisser attendre. */
+  declineRoomInvite(fromPuuid: string) {
+    this.identitySocket?.emit("decline-room-invite", { fromPuuid });
   }
 }
 

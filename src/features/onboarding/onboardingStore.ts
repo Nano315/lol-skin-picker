@@ -20,7 +20,6 @@ export type OnboardingKey =
   | "welcomeCompleted"
   | "consentRecorded"
   | "rerollCoachSeen"
-  | "synergyCoachSeen"
   | "exclusionToastSeen"
   | "companionCoachSeen";
 
@@ -28,7 +27,6 @@ export type OnboardingState = {
   welcomeCompleted: boolean;
   consentRecorded: boolean;
   rerollCoachSeen: boolean;
-  synergyCoachSeen: boolean;
   exclusionToastSeen: boolean;
   companionCoachSeen: boolean;
 };
@@ -39,7 +37,6 @@ const DEFAULT_STATE: OnboardingState = {
   welcomeCompleted: false,
   consentRecorded: false,
   rerollCoachSeen: false,
-  synergyCoachSeen: false,
   exclusionToastSeen: false,
   companionCoachSeen: false,
 };
@@ -71,7 +68,6 @@ export const onboardingStore = {
       next.welcomeCompleted === state.welcomeCompleted &&
       next.consentRecorded === state.consentRecorded &&
       next.rerollCoachSeen === state.rerollCoachSeen &&
-      next.synergyCoachSeen === state.synergyCoachSeen &&
       next.exclusionToastSeen === state.exclusionToastSeen &&
       next.companionCoachSeen === state.companionCoachSeen;
     const wasHydrated = hydrated;

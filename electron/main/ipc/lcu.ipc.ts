@@ -4,6 +4,7 @@ import type { LcuWatcher } from "../../services/lcuWatcher";
 import { skinLineService } from "../../services/skinLineService";
 import { logger } from "../../logger";
 import { tryUrlId } from "../../utils/urlSafety";
+import { ensureAliasMap, getChampionName } from "../../utils/communityDragon";
 
 export function registerLcuIpc(lcu: LcuWatcher) {
   ipcMain.handle("get-lcu-status", () => lcu.status);
@@ -27,6 +28,12 @@ export function registerLcuIpc(lcu: LcuWatcher) {
   ipcMain.handle("lcu:getSkinLines", async () => {
     await skinLineService.initialize();
     return skinLineService.getSkinLines();
+  });
+
+  // La room ne transmet que l'alias des champions, "MonkeyKing" pour Wukong.
+  ipcMain.handle("lcu:getChampionName", async (_event, championId: number) => {
+    await ensureAliasMap().catch(() => {});
+    return getChampionName(championId);
   });
 
   // Bulk chroma colors for a skin — utilisé par l'overlay ChromaBalls.

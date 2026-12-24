@@ -43,16 +43,16 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 ### Premade rooms (real-time)
 
 - **Join a room with its eight-character code** (e.g. `JK6PR6W3`) or by pasting the whole invite message, or send a direct invitation to an online friend.
-- **Live team dashboard** — every teammate's current pick updates in real time as they change it.
+- **See who you're waiting for** — one sentence (*Waiting for Zed to lock in. 2 of 3 ready.*) and one line per teammate: their current skin, updated in real time, and *Choosing…*, *Ready*, *No skin for this champion* or *Reconnecting…*.
 - **Shared themes** — a chroma color, or a Skin Line (e.g. everyone Star Guardian, everyone PROJECT; chromas reset to base for visual consistency).
 - **Auto-Apply** — once every member has locked a champion, the app applies one of the themes the most teammates can wear, Skin Lines first on a tie. Teammates who own no skin for their champion don't hold the others back, and the owner can *Start without* someone who isn't playing.
-- **Synergy panel + Combination Builder** *(owner-only)* — browse every viable Skin Line match with member coverage and combination counts, preview each teammate's splash art, randomize within the synergy, apply with a single click.
+- **Team theme** — every skin line and color at least two of you can wear, the most shared first. The owner applies one with a click, or presses *Reroll team*; a teammate's click suggests it to the owner.
 - **Synergy history** — the last three applied synergies (colors and skin lines tracked separately) are skipped when another one suits as many players.
 
 ### Social
 
 - **Friend presence** — reads your LoL friends list via the LCU and surfaces who is online and currently running Skin Picker.
-- **Direct invitations** with in-app toast notifications.
+- **Direct invitations** — they never block the screen: in champ select, only a badge and a sound. They stay in the *Premade* tab until you answer or the room closes, and the friend who invited you sees *No answer yet* or *Declined*.
 - **Identity handshake** — friends automatically see your current champion and skin selection.
 - **Resilient socket** — the client auto re-identifies after any WebSocket reconnect; no session is ever lost.
 
@@ -61,7 +61,7 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 - **Tray integration** — the close button keeps Skin Picker running in the system tray, so your next game still gets its roll. Click the tray icon or launch the app again to bring the window back; right-click → *Quit* to exit. Started with Windows, the app waits there until the League Client opens.
 - **Smart window lifecycle** — hides itself during `InProgress` (active game) and comes back afterwards without taking the focus, at the size and place you left it, across restarts too. A window you minimized or closed stays that way.
 - **Single-instance lock** — a second launch brings the existing window back instead of spawning a duplicate.
-- **Auto-updates** via `electron-updater` and GitHub Releases — check 10 seconds after launch, then every 4 hours.
+- **Auto-updates** via `electron-updater` and GitHub Releases — check 10 seconds after launch, then every 15 minutes.
 - **Opt-in telemetry** — anonymous usage events (Aptabase) are disabled by default, gated by explicit consent, and revocable at any time from the settings panel.
 - **Robust LCU polling** — adaptive interval with exponential back-off, works even if the League Client is slow to start.
 
@@ -75,7 +75,7 @@ In champ select, the *Solo* tab fits without scrolling, down to a 900 × 540 win
 2. **Chromas** — the ones you own for this skin, and the button that excludes it from future rolls.
 3. **Actions** — *Reroll*, *Skin only*, *Chroma*, *Keep this skin* and the *Auto-roll* switch.
 
-Between games, it shows your recent skins. The *Premade* tab is where you see your team, copy the invite and pick the team theme (a skin line or a color).
+Between games, it shows your recent skins. The *Premade* tab is where you see your team, copy the invite and pick the team theme (a skin line or a color). There too, the actions stay at the bottom of the window, whatever its size.
 
 ---
 
@@ -206,7 +206,7 @@ MIT — see [LICENSE](LICENSE).
 
 1. **Launch the LoL Client**, then launch Skin Picker. The app connects automatically.
 2. **Solo:** lock a champion in champ select. Use the *Reroll* buttons or let *Auto-roll* decide. Visit the *Library* tab to curate which skins and chromas the random can pick from per champion, or click *Exclude this skin* under the preview to drop the displayed variant.
-3. **Premade:** open the *Premade* tab, create a room and share the code (or invite a friend directly from the friends list). Once everyone has locked in, *Auto-Apply* coordinates the team. As room owner, press *Reroll team* for another shared theme, or refine the result via the *Synergy Panel* or the step-by-step *Combination Builder*.
-4. **Hold your skin:** click *Keep this skin* next to *Reroll* to lock for a single game — others in the room see a small badge on your card and the owner's apply paths skip you. The lock auto-resets when the game ends.
+3. **Premade:** open the *Premade* tab, create a room and share the code (or invite a friend directly from the friends list). Once everyone has locked in, *Auto-Apply* coordinates the team. As room owner, press *Reroll team* for another shared theme, or click the one you want under *Team theme*.
+4. **Hold your skin:** click *Keep this skin* next to *Reroll* to lock for a single game — others in the room see a small lock next to your name and the team theme skips you. The lock auto-resets when the game ends.
 
 Enjoy 💙

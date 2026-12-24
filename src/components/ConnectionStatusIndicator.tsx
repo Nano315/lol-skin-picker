@@ -14,7 +14,7 @@ type Props = {
 };
 
 /**
- * Le seul bandeau de la page Premade, au-dessus des cartes. Une chose a la
+ * Le seul bandeau de la page Premade, en haut de la page. Une chose a la
  * fois, la plus genante d'abord : serveur injoignable, erreur, client LoL ferme.
  */
 export function ConnectionStatusIndicator({ isConnected, error, onRetry }: Props) {
@@ -25,7 +25,7 @@ export function ConnectionStatusIndicator({ isConnected, error, onRetry }: Props
     return (
       <div
         className={cn(
-          "mb-5 flex flex-wrap items-center justify-center gap-3",
+          "flex flex-wrap items-center justify-center gap-3",
           "rounded-2xl border border-rose-400/30 bg-rose-500/[0.06] px-5 py-3",
           "text-sm font-medium text-rose-100 shadow-glass backdrop-blur-xl"
         )}
@@ -59,7 +59,7 @@ export function ConnectionStatusIndicator({ isConnected, error, onRetry }: Props
     return (
       <div
         className={cn(
-          "mb-5 flex flex-wrap items-center justify-center gap-3",
+          "flex flex-wrap items-center justify-center gap-3",
           "rounded-2xl border border-amber-400/30 bg-amber-500/[0.06] px-5 py-3",
           "text-sm font-medium text-amber-100 shadow-glass backdrop-blur-xl"
         )}

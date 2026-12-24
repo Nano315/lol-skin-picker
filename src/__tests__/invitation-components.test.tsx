@@ -1,214 +1,209 @@
 // src/__tests__/invitation-components.test.tsx
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
-import { InvitationModal } from "../components/social/InvitationModal";
-import { invitationStore, type Invitation } from "../features/invitations/invitationStore";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 
-// Mock invitation data
-const mockInvitation: Invitation = {
-  fromPuuid: "puuid-123",
-  fromName: "TestPlayer",
-  roomCode: "ABC123",
-  receivedAt: Date.now(),
+vi.mock("@/features/api", () => ({
+  api: {
+    getStatus: async () => "connected",
+    onStatus: () => () => {},
+    getSummonerIcon: async () => null,
+    onSummonerIcon: () => () => {},
+    getSummonerName: async () => "Nano",
+    onSummonerName: () => () => {},
+  },
+}));
+
+import { InvitationCard } from "../components/social/InvitationCard";
+import { FriendCard } from "../components/social/FriendCard";
+import { ToastContext } from "../features/hooks/useToast";
+import { useReceivedInvites } from "../features/hooks/useInvitations";
+import {
+  inviteAnswer,
+  invitationStore,
+  type Invitation,
+} from "../features/invitations/invitationStore";
+import { roomsClient } from "../features/roomsClient";
+
+const showToast = vi.fn();
+
+const invitation: Invitation = {
+  fromPuuid: "puuid-kira",
+  fromName: "Kira",
+  roomCode: "ABCD1234",
+  receivedAt: 1,
+};
+const KIRA = { puuid: "puuid-kira", summonerName: "Kira" };
+const ZED = { puuid: "puuid-zed", summonerName: "Zed" };
+
+/** Le store est un singleton : chaque test repart de rien. */
+const reset = () => {
+  for (const i of invitationStore.getInvitations())
+    invitationStore.removeInvitation(i.fromPuuid);
+  invitationStore.forgetSent(invitationStore.getSent().map((i) => i.name));
 };
 
-describe("InvitationModal", () => {
-  it("renders invitation with player name", () => {
-    const onAccept = vi.fn();
-    const onDismiss = vi.fn();
+afterEach(() => {
+  cleanup();
+  reset();
+  vi.restoreAllMocks();
+  showToast.mockClear();
+});
 
+function Page() {
+  const { pathname } = useLocation();
+  return (
+    <>
+      <p>page {pathname}</p>
+      {useReceivedInvites().map((i) => (
+        <InvitationCard key={i.fromPuuid} invitation={i} />
+      ))}
+    </>
+  );
+}
+
+const show = async () => {
+  invitationStore.addInvitation(invitation);
+  await act(async () => {
     render(
-      <InvitationModal
-        invitation={mockInvitation}
-        onAccept={onAccept}
-        onDismiss={onDismiss}
-      />
+      <MemoryRouter>
+        <ToastContext.Provider value={{ showToast }}>
+          <Page />
+        </ToastContext.Provider>
+      </MemoryRouter>
     );
-
-    expect(screen.getByText("TestPlayer")).toBeInTheDocument();
-    expect(screen.getByText(/invites you to join/)).toBeInTheDocument();
-    expect(screen.getByText("Room invitation")).toBeInTheDocument();
+  });
+};
+const press = (name: string) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole("button", { name }));
   });
 
-  it("calls onAccept when Join button is clicked", () => {
-    const onAccept = vi.fn();
-    const onDismiss = vi.fn();
+describe("InvitationCard", () => {
+  it("rejoint la room et ouvre la page Premade", async () => {
+    const joinRoom = vi
+      .spyOn(roomsClient, "joinRoom")
+      .mockResolvedValue({} as never);
+    vi.spyOn(roomsClient, "connect").mockImplementation(() => {});
+    await show();
+    expect(screen.getByText("Kira invites you to their room")).toBeVisible();
 
-    render(
-      <InvitationModal
-        invitation={mockInvitation}
-        onAccept={onAccept}
-        onDismiss={onDismiss}
-      />
+    await press("Join");
+    expect(joinRoom).toHaveBeenCalledWith("ABCD1234", "Nano");
+    expect(screen.getByText("page /premade")).toBeInTheDocument();
+    expect(showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "You joined Kira's room" })
     );
-
-    fireEvent.click(screen.getByText("Join"));
-    expect(onAccept).toHaveBeenCalledTimes(1);
   });
 
-  it("calls onDismiss when Dismiss button is clicked", async () => {
-    const onAccept = vi.fn();
-    const onDismiss = vi.fn();
-
-    render(
-      <InvitationModal
-        invitation={mockInvitation}
-        onAccept={onAccept}
-        onDismiss={onDismiss}
-      />
-    );
-
-    fireEvent.click(screen.getByText("Dismiss"));
-
-    // Wait for exit animation (200ms)
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    });
-
-    expect(onDismiss).toHaveBeenCalledTimes(1);
+  it("dit non a l'ami quand on refuse", async () => {
+    const decline = vi.spyOn(roomsClient, "declineRoomInvite");
+    await show();
+    await press("Decline");
+    expect(decline).toHaveBeenCalledWith("puuid-kira");
+    expect(screen.queryByText("Kira invites you to their room")).toBeNull();
   });
 
-  it("calls onDismiss when backdrop is clicked", async () => {
-    const onAccept = vi.fn();
-    const onDismiss = vi.fn();
-
-    render(
-      <InvitationModal
-        invitation={mockInvitation}
-        onAccept={onAccept}
-        onDismiss={onDismiss}
-      />
-    );
-
-    const backdrop = screen.getByTestId("invitation-backdrop");
-    expect(backdrop).toBeInTheDocument();
-    fireEvent.click(backdrop);
-
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    });
-
-    expect(onDismiss).toHaveBeenCalledTimes(1);
+  it("annonce qu'on va quitter sa room", async () => {
+    vi.spyOn(roomsClient, "isJoined").mockReturnValue(true);
+    await show();
+    expect(screen.getByText("Leave your room and join Kira's?")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Leave and join" })).toBeEnabled();
   });
 
-  it("calls onDismiss when Escape key is pressed", async () => {
-    const onAccept = vi.fn();
-    const onDismiss = vi.fn();
-
-    render(
-      <InvitationModal
-        invitation={mockInvitation}
-        onAccept={onAccept}
-        onDismiss={onDismiss}
-      />
-    );
-
-    fireEvent.keyDown(window, { key: "Escape" });
-
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    });
-
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows timer bar when timeRemaining is provided", () => {
-    const onAccept = vi.fn();
-    const onDismiss = vi.fn();
-
-    render(
-      <InvitationModal
-        invitation={mockInvitation}
-        onAccept={onAccept}
-        onDismiss={onDismiss}
-        timeRemaining={5}
-      />
-    );
-
-    const timerBar = screen.getByTestId("invitation-timer-bar");
-    expect(timerBar).toBeInTheDocument();
-    expect(timerBar).toHaveStyle({ width: "50%" }); // 5/10 * 100 = 50%
+  it.each([
+    ["ROOM_NOT_FOUND", "This room is closed. Create a new one.", 0],
+    ["ROOM_FULL", "This room is full (5 players).", 1],
+  ])("ne garde que ce qui peut encore marcher (%s)", async (code, message, kept) => {
+    vi.spyOn(roomsClient, "joinRoom").mockRejectedValue({ code, message: "" });
+    await show();
+    await press("Join");
+    expect(showToast).toHaveBeenCalledWith({ type: "error", message });
+    expect(invitationStore.getInvitations()).toHaveLength(kept);
   });
 });
 
 describe("invitationStore", () => {
-  beforeEach(() => {
-    invitationStore.clearAll();
+  const from = (id: number) => ({ ...invitation, fromPuuid: `puuid-${id}` });
+
+  it("la derniere invitation d'un ami remplace la precedente", () => {
+    invitationStore.addInvitation(invitation);
+    invitationStore.addInvitation({ ...invitation, roomCode: "XYZ78901" });
+    expect(invitationStore.getInvitations().map((i) => i.roomCode)).toEqual([
+      "XYZ78901",
+    ]);
   });
 
-  it("adds invitation to queue", () => {
-    expect(invitationStore.getQueueLength()).toBe(0);
-
-    invitationStore.addInvitation(mockInvitation);
-
-    expect(invitationStore.getQueueLength()).toBe(1);
-    expect(invitationStore.getCurrentInvitation()).toEqual(mockInvitation);
+  it("un flood ne chasse pas les invitations deja la", () => {
+    for (let id = 1; id <= 8; id++) invitationStore.addInvitation(from(id));
+    expect(invitationStore.getInvitations().map((i) => i.fromPuuid)).toEqual(
+      [1, 2, 3, 4, 5].map((id) => `puuid-${id}`)
+    );
   });
 
-  it("removes invitation from queue", () => {
-    invitationStore.addInvitation(mockInvitation);
-    expect(invitationStore.getQueueLength()).toBe(1);
-
-    invitationStore.removeInvitation(mockInvitation.fromPuuid);
-
-    expect(invitationStore.getQueueLength()).toBe(0);
-    expect(invitationStore.getCurrentInvitation()).toBeNull();
-  });
-
-  it("does not add duplicate invitations from same sender", () => {
-    invitationStore.addInvitation(mockInvitation);
-    invitationStore.addInvitation({ ...mockInvitation, roomCode: "XYZ789" });
-
-    expect(invitationStore.getQueueLength()).toBe(1);
-  });
-
-  it("queues multiple invitations from different senders", () => {
-    const invitation1 = { ...mockInvitation, fromPuuid: "puuid-1" };
-    const invitation2 = { ...mockInvitation, fromPuuid: "puuid-2" };
-    const invitation3 = { ...mockInvitation, fromPuuid: "puuid-3" };
-
-    invitationStore.addInvitation(invitation1);
-    invitationStore.addInvitation(invitation2);
-    invitationStore.addInvitation(invitation3);
-
-    expect(invitationStore.getQueueLength()).toBe(3);
-    expect(invitationStore.getCurrentInvitation()).toEqual(invitation1);
-
-    // Remove first, second should become current
-    invitationStore.removeInvitation("puuid-1");
-    expect(invitationStore.getCurrentInvitation()).toEqual(invitation2);
-    expect(invitationStore.getQueueLength()).toBe(2);
-
-    // Remove second, third should become current
-    invitationStore.removeInvitation("puuid-2");
-    expect(invitationStore.getCurrentInvitation()).toEqual(invitation3);
-    expect(invitationStore.getQueueLength()).toBe(1);
-  });
-
-  it("notifies subscribers on changes", () => {
+  it("oublie les invitations d'une room fermee, et ne previent que si ca change", () => {
     const listener = vi.fn();
     const unsubscribe = invitationStore.subscribe(listener);
-
-    invitationStore.addInvitation(mockInvitation);
+    invitationStore.addInvitation(invitation);
+    invitationStore.removeRoom("AUTRE000");
     expect(listener).toHaveBeenCalledTimes(1);
 
-    invitationStore.removeInvitation(mockInvitation.fromPuuid);
+    invitationStore.removeRoom("ABCD1234");
+    expect(invitationStore.getInvitations()).toEqual([]);
     expect(listener).toHaveBeenCalledTimes(2);
-
     unsubscribe();
-    invitationStore.addInvitation(mockInvitation);
-    expect(listener).toHaveBeenCalledTimes(2); // No more calls after unsubscribe
+  });
+});
+
+describe("invitation envoyee", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("clears all invitations", () => {
-    invitationStore.addInvitation({ ...mockInvitation, fromPuuid: "1" });
-    invitationStore.addInvitation({ ...mockInvitation, fromPuuid: "2" });
-    invitationStore.addInvitation({ ...mockInvitation, fromPuuid: "3" });
+  const answers = () =>
+    Object.fromEntries(
+      invitationStore.getSent().map((i) => [i.name, inviteAnswer(i)])
+    );
 
-    expect(invitationStore.getQueueLength()).toBe(3);
+  it("un refus du serveur va au plus ancien envoi sans reponse", () => {
+    invitationStore.addSent(KIRA, "ABCD1234");
+    invitationStore.addSent(ZED, "ABCD1234");
+    invitationStore.failSent("friend_offline");
+    invitationStore.updateSent(ZED.puuid, { status: "sent" });
+    expect(answers()).toEqual({
+      Kira: "Skin Picker isn't open on their side.",
+      Zed: "No answer yet",
+    });
+  });
 
-    invitationStore.clearAll();
+  it("sans reponse du serveur, elle finit par echouer", () => {
+    invitationStore.addSent(KIRA, "ABCD1234");
+    invitationStore.addSent(ZED, "ABCD1234");
+    invitationStore.updateSent(ZED.puuid, { status: "sent" });
+    vi.advanceTimersByTime(11_000);
+    expect(answers()).toEqual({
+      Kira: "The rooms server isn't answering. Try again in a moment.",
+      Zed: "No answer yet",
+    });
+  });
 
-    expect(invitationStore.getQueueLength()).toBe(0);
+  it("la carte de l'ami dit ou en est l'invitation", async () => {
+    vi.spyOn(roomsClient, "sendRoomInvite").mockImplementation(() => {});
+    render(<FriendCard friend={KIRA} roomCode="ABCD1234" />);
+    await press("Invite");
+    expect(screen.getByRole("button", { name: "Sending" })).toBeDisabled();
+
+    act(() => invitationStore.updateSent(KIRA.puuid, { status: "sent" }));
+    expect(screen.getByRole("button", { name: "Sent" })).toBeDisabled();
+    expect(screen.getByText("No answer yet")).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(11_000);
+    });
+    expect(screen.getByRole("button", { name: "Invite again" })).toBeEnabled();
+
+    act(() => invitationStore.updateSent(KIRA.puuid, { status: "declined" }));
+    expect(screen.getByText("Declined")).toBeInTheDocument();
   });
 });

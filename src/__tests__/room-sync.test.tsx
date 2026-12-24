@@ -209,6 +209,56 @@ describe("synchro de la room, hors de la page Premade", () => {
 
     await combo({ skinId: 0, chromaId: 0 });
     expect(lol.applySkinId).toHaveBeenCalledTimes(1);
+
+    // Page ouverte, elle l'ecrit deja : pas de toast en plus.
+    showToast.mockClear();
+    window.location.hash = "#/premade";
+    await combo({ skinId: 103001, chromaId: 103005 });
+    expect(lol.applySkinId).toHaveBeenCalledTimes(2);
+    expect(showToast).not.toHaveBeenCalled();
+    window.location.hash = "";
+  });
+
+  it("rejoint d'abord la nouvelle room, puis quitte l'ancienne", async () => {
+    await select({ skinId: 103001 });
+    await join();
+    roomsClient.setSkinLock(true);
+    await connect();
+    server.emit.mockClear();
+
+    // Refusee : le joueur reste ou il est.
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ code: "ROOM_FULL", error: "Room is full" }),
+    } as Response);
+    await expect(roomsClient.joinRoom("PLEINE00", "Me")).rejects.toMatchObject({
+      code: "ROOM_FULL",
+    });
+    expect(server.emit).not.toHaveBeenCalled();
+    expect(roomsClient.getCurrentRoom()?.id).toBe("room");
+
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        roomId: "autre",
+        memberId: "moi",
+        memberToken: "jeton",
+        room: { ...roomState(), id: "autre" },
+      }),
+    } as Response);
+    await join();
+    expect(sent("leave-room")).toEqual([
+      expect.objectContaining({ roomId: "room", memberToken: "token" }),
+    ]);
+    expect(server.disconnect).toHaveBeenCalledTimes(1);
+
+    // Le skin et le verrou suivent le joueur.
+    server.emit.mockClear();
+    await connect();
+    for (const event of ["join-room", "update-selection", "set-skin-lock"])
+      expect(sent(event)).toEqual([
+        expect.objectContaining({ roomId: "autre", memberToken: "jeton" }),
+      ]);
   });
 
   it("previent le joueur quand la room devient la sienne", async () => {

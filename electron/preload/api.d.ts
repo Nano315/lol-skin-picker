@@ -20,6 +20,9 @@ declare global {
       getSkinLine: (skinId: number) => Promise<SkinLineInfo | null>;
       getSkinLines: () => Promise<SkinLineInfo[]>;
 
+      /** Nom affiche ("Wukong"), ou "" si CommunityDragon ne repond pas. */
+      getChampionName: (championId: number) => Promise<string>;
+
       // Chroma Color (fixes CORS)
       getChromaColor: (params: {
         championId: number;
@@ -217,15 +220,9 @@ declare global {
    * plusieurs centaines de lignes par push de room-state pour rien.
    */
   interface CompanionRoomState {
-    inRoom: boolean;
-    isOwner: boolean;
+    /** Ce que l'equipe attend, ou ce qui vient de se passer. */
+    sentence: string;
     members: CompanionRoomMember[];
-    /** Couleur de synergie dominante (premiere du tri serveur), si elle existe. */
-    synergyColor: string | null;
-    /** Nb de membres partageant cette couleur. */
-    synergyCount: number;
-    /** Nb de membres ayant soumis leurs options — denominateur du badge. */
-    readyCount: number;
     /** Libelle du bouton d'equipe, ou null s'il n'y a rien a lancer. */
     teamAction: string | null;
   }
@@ -235,11 +232,9 @@ declare global {
     name: string;
     isSelf: boolean;
     isOwner: boolean;
-    /** A soumis ses owned-options pour son champion verrouille. */
-    ready: boolean;
     lockedSkin: boolean;
-    /** Participe a la couleur de synergie dominante. */
-    inSynergy: boolean;
+    /** `idle` : entre deux parties, rien a en dire. */
+    status: "idle" | "choosing" | "loading" | "ready" | "no-skin" | "away";
   }
 
   /**
@@ -284,14 +279,12 @@ declare global {
     | "welcomeCompleted"
     | "consentRecorded"
     | "rerollCoachSeen"
-    | "synergyCoachSeen"
     | "exclusionToastSeen"
     | "companionCoachSeen";
   interface OnboardingState {
     welcomeCompleted: boolean;
     consentRecorded: boolean;
     rerollCoachSeen: boolean;
-    synergyCoachSeen: boolean;
     exclusionToastSeen: boolean;
     companionCoachSeen: boolean;
   }

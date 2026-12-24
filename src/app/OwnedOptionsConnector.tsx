@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { computeChromaColor } from "@/features/chromaColor";
-import { ownedOptionsStore } from "@/features/premade/ownedOptionsStore";
 import {
   roomsClient,
   type GroupSkinOption,
@@ -40,12 +39,7 @@ export function OwnedOptionsConnector() {
   const isConnected = status === "connected";
 
   useEffect(() => {
-    if (!joined || !isConnected || !championId || !skinsLoaded) {
-      // Hors room ou sans champion verrouille, un resultat conserve ne
-      // correspondrait plus a rien — et serait relaye tel quel au sidecar.
-      if (!joined) ownedOptionsStore.reset();
-      return;
-    }
+    if (!joined || !isConnected || !championId || !skinsLoaded) return;
 
     let isMounted = true;
     let answer: OwnedOptionsPayload | null = null;
@@ -83,7 +77,7 @@ export function OwnedOptionsConnector() {
       championId: number,
       skinId: number,
       chromaId: number
-    ): Promise<GroupSkinOption | null> {
+    ): Promise<GroupSkinOption> {
       const cachedColor = colorCache.get(championId, skinId, chromaId);
 
       // Couleur et skin line en parallele : deux allers-retours distincts,
@@ -109,56 +103,31 @@ export function OwnedOptionsConnector() {
     }
 
     async function computeAndSend() {
-      if (!isMounted) return;
-
-      ownedOptionsStore.patch({ isSyncing: true, progress: 0 });
-
-      try {
-        const computations: Array<{ skinId: number; chromaId: number }> = [];
-        for (const s of skins) {
-          if (s.championId !== championId) continue;
-          computations.push({ skinId: s.id, chromaId: 0 });
-          for (const c of s.chromas) {
-            computations.push({ skinId: s.id, chromaId: c.id });
-          }
-        }
-
-        let completed = 0;
-
-        const promises = computations.map(async ({ skinId, chromaId }) => {
-          const result = await computeOptionWithCache(
-            championId,
-            skinId,
-            chromaId
-          );
-          completed++;
-          if (isMounted) {
-            ownedOptionsStore.patch({
-              progress: Math.round((completed / computations.length) * 100),
-            });
-          }
-          return result;
-        });
-
-        const results = await Promise.allSettled(promises);
-        if (!isMounted) return;
-
-        const options = results
-          .filter(
-            (r): r is PromiseFulfilledResult<GroupSkinOption | null> =>
-              r.status === "fulfilled"
-          )
-          .map((r) => r.value)
-          .filter((opt): opt is GroupSkinOption => opt !== null);
-
-        ownedOptionsStore.patch({ options });
-        answer = { championId, championAlias, options };
-        roomsClient.sendOwnedOptions(answer);
-      } finally {
-        if (isMounted) {
-          ownedOptionsStore.patch({ isSyncing: false, progress: 100 });
+      const computations: Array<{ skinId: number; chromaId: number }> = [];
+      for (const s of skins) {
+        if (s.championId !== championId) continue;
+        computations.push({ skinId: s.id, chromaId: 0 });
+        for (const c of s.chromas) {
+          computations.push({ skinId: s.id, chromaId: c.id });
         }
       }
+
+      const results = await Promise.allSettled(
+        computations.map(({ skinId, chromaId }) =>
+          computeOptionWithCache(championId, skinId, chromaId)
+        )
+      );
+      if (!isMounted) return;
+
+      const options = results
+        .filter(
+          (r): r is PromiseFulfilledResult<GroupSkinOption> =>
+            r.status === "fulfilled"
+        )
+        .map((r) => r.value);
+
+      answer = { championId, championAlias, options };
+      roomsClient.sendOwnedOptions(answer);
     }
 
     const debounceTimer = setTimeout(computeAndSend, DEBOUNCE_MS);

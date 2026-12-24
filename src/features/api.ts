@@ -15,6 +15,8 @@ export const api = {
   getIdentity: () => lcu.getIdentity(),
   getFriends: () => lcu.getFriends() as Promise<LcuFriend[] | null>,
 
+  getChampionName: (championId: number) => lcu.getChampionName(championId),
+
   // summoner name
   getSummonerName: () => lcu.getSummonerName(),
   onSummonerName: (cb: (name: string) => void): Unsub =>

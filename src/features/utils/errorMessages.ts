@@ -26,9 +26,9 @@ export function errorText(error: AppError): string {
 }
 
 export const inviteErrorMessages: Record<string, string> = {
-  not_identified: "You are not identified",
-  not_friend: "This player is not in your friend list",
-  rate_limited: "Please wait before sending another invite",
-  friend_offline: "This player is offline",
-  already_in_room: "This player is already in the room",
+  not_identified: "The rooms server isn't answering. Try again in a moment.",
+  not_friend: "Not on your League friends list.",
+  rate_limited: "Wait a few seconds, then try again.",
+  friend_offline: "Skin Picker isn't open on their side.",
+  already_in_room: "Already in your room.",
 };

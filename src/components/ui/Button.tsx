@@ -36,7 +36,7 @@ const VARIANT_CLASSES: Record<Variant, string> = {
 };
 
 const SIZE_CLASSES: Record<Size, string> = {
-  sm: "px-3 py-1.5 text-xs gap-1.5 rounded-full",
+  sm: "min-h-8 px-3 py-1.5 text-xs gap-1.5 rounded-full",
   md: "px-5 py-2.5 text-sm gap-2 rounded-full",
   lg: "px-7 py-3.5 text-base gap-2.5 rounded-full",
   icon: "h-10 w-10 rounded-full",

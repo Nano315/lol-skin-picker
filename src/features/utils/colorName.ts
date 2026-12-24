@@ -1,3 +1,6 @@
+/** Couleur pleine : la room transmet celle du halo, a moitie transparente. */
+export const solidColor = (color: string) => `rgb(from ${color} r g b / 1)`;
+
 /** Bornes hautes de teinte, en degres. */
 const HUES: [number, string][] = [
   [16, "Red"],

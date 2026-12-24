@@ -152,7 +152,6 @@ describe('Owner Immediate Sync (requestGroupReroll)', () => {
       (roomsClient as unknown as { memberToken: string }).memberToken = 'test-token';
 
       // Multiple clicks should all go through at roomsClient level
-      // (blocking logic is in ControlBar component)
       roomsClient.requestGroupReroll({ type: 'sameColor', color: '#ff0000' });
       roomsClient.requestGroupReroll({ type: 'sameColor', color: '#00ff00' });
       roomsClient.requestGroupReroll({ type: 'sameColor', color: '#0000ff' });

@@ -1,7 +1,7 @@
 /**
  * Coachmark — small absolute-positioned callout that points at a UI target.
  *
- * Used for one-shot couche-3 hints (Reroll, Companion, Synergy panel). The
+ * Used for one-shot couche-3 hints (Reroll, Companion). The
  * parent decides where to anchor (via `className`) — this component is
  * presentation-only and doesn't measure the target itself, which keeps it
  * lightweight and avoids layout thrash from observers.
@@ -97,7 +97,7 @@ export function Coachmark({
             // an out-of-flow callout (e.g. on the Solo skin preview)
             // pass `absolute ...` in `className` and twMerge replaces
             // `relative` with `absolute`. This avoids the previous bug
-            // where rerollCoach / synergyCoach were `absolute` below the
+            // where rerollCoach was `absolute` below the
             // bottom card on a page and ended up rendered outside the
             // viewport on anything below 1440p.
             "relative z-30 w-[280px] overflow-visible",

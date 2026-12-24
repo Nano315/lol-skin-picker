@@ -34,7 +34,6 @@ export type OnboardingKey =
   // Couche 3 — one-shot coachmarks. Each fires when its trigger condition
   // first becomes true (post welcome flow), then is dismissed permanently.
   | "rerollCoachSeen"
-  | "synergyCoachSeen"
   | "exclusionToastSeen"
   | "companionCoachSeen";
 
@@ -42,7 +41,6 @@ export type OnboardingState = {
   welcomeCompleted: boolean;
   consentRecorded: boolean;
   rerollCoachSeen: boolean;
-  synergyCoachSeen: boolean;
   exclusionToastSeen: boolean;
   companionCoachSeen: boolean;
 };
@@ -51,7 +49,6 @@ const DEFAULT_STATE: OnboardingState = {
   welcomeCompleted: false,
   consentRecorded: false,
   rerollCoachSeen: false,
-  synergyCoachSeen: false,
   exclusionToastSeen: false,
   companionCoachSeen: false,
 };
@@ -92,7 +89,6 @@ function normalize(raw: unknown): OnboardingState {
     welcomeCompleted: raw.welcomeCompleted === true,
     consentRecorded: raw.consentRecorded === true,
     rerollCoachSeen: raw.rerollCoachSeen === true,
-    synergyCoachSeen: raw.synergyCoachSeen === true,
     exclusionToastSeen: raw.exclusionToastSeen === true,
     companionCoachSeen: raw.companionCoachSeen === true,
   };

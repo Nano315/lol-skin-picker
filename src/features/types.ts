@@ -84,6 +84,16 @@ export type InviteFailedPayload = {
   reason: "not_identified" | "not_friend" | "rate_limited" | "friend_offline" | "already_in_room";
 };
 
+// Payload for 'invite-declined' event (S->C)
+export type InviteDeclinedPayload = {
+  targetPuuid: string;
+};
+
+// Payload for 'room-invite-closed' event (S->C) : la room n'existe plus
+export type RoomInviteClosedPayload = {
+  roomCode: string;
+};
+
 // Invite failure reasons for UI display
 export type InviteFailureReason = InviteFailedPayload["reason"];
 

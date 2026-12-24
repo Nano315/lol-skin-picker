@@ -2,7 +2,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { Skeleton, SkeletonCard, SkeletonList } from '../components/ui/Skeleton';
-import { SyncProgressBar } from '../components/ui/SyncProgressBar';
 import { LoadingButton } from '../components/ui/LoadingButton';
 import { ConnectionStatus } from '../components/ui/ConnectionStatus';
 import { SyncFlashOverlay } from '../components/ui/SyncFlashOverlay';
@@ -54,37 +53,6 @@ describe('SkeletonList', () => {
     render(<SkeletonList count={5} />);
     const cards = screen.getAllByLabelText('Loading member');
     expect(cards).toHaveLength(5);
-  });
-});
-
-describe('SyncProgressBar', () => {
-  it('should display progress percentage', () => {
-    render(<SyncProgressBar progress={45} />);
-    expect(screen.getByText('45%')).toBeInTheDocument();
-  });
-
-  it('should display custom label', () => {
-    render(<SyncProgressBar progress={30} label="Loading data..." />);
-    expect(screen.getByText('Loading data...')).toBeInTheDocument();
-  });
-
-  it('should show complete state at 100%', () => {
-    render(<SyncProgressBar progress={100} />);
-    expect(screen.getByText('100%')).toBeInTheDocument();
-    expect(screen.getByText('Sync complete')).toBeInTheDocument();
-  });
-
-  it('should clamp progress values', () => {
-    render(<SyncProgressBar progress={150} />);
-    expect(screen.getByText('100%')).toBeInTheDocument();
-  });
-
-  it('should have proper ARIA attributes', () => {
-    render(<SyncProgressBar progress={60} />);
-    const progressBar = screen.getByRole('progressbar');
-    expect(progressBar).toHaveAttribute('aria-valuenow', '60');
-    expect(progressBar).toHaveAttribute('aria-valuemin', '0');
-    expect(progressBar).toHaveAttribute('aria-valuemax', '100');
   });
 });
 

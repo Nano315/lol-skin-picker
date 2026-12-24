@@ -3,8 +3,8 @@ import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, Loader2, UserCheck, UserPlus, X } from "lucide-react";
 import type { OnlineFriend } from "@/features/types";
-import { useInvitations } from "@/features/hooks/useInvitations";
-import { inviteErrorMessages } from "@/features/utils/errorMessages";
+import { sendInvite, useSentInvites } from "@/features/hooks/useInvitations";
+import { inviteAnswer } from "@/features/invitations/invitationStore";
 import { cn } from "@/lib/utils";
 
 interface FriendCardProps {
@@ -27,69 +27,34 @@ export function FriendCard({
   isAlreadyInRoom = false,
 }: FriendCardProps) {
   const reduced = useReducedMotion();
-  const { sendInvite, canInvite, getTimeUntilCanInvite, getInviteState } =
-    useInvitations();
-
-  const inviteState = getInviteState(friend.puuid);
-  const canSend = canInvite(friend.puuid);
-  const timeRemaining = getTimeUntilCanInvite(friend.puuid);
-
-  // Local busy flag covers the (potentially slow) ensureRoom await, before the
-  // store-driven `pending` state takes over.
+  const invite = useSentInvites(roomCode).find((i) => i.puuid === friend.puuid);
+  // Covers the (potentially slow) ensureRoom await, before the invite exists.
   const [isBusy, setIsBusy] = useState(false);
 
-  const canShowInviteAction = !isAlreadyInRoom && (!!roomCode || !!ensureRoom);
-
   const handleInvite = async () => {
-    if (isAlreadyInRoom || isBusy) return;
-    if (!canSend) return;
-    if (inviteState.status === "pending" || inviteState.status === "sent") return;
-
     setIsBusy(true);
     try {
-      let code = roomCode;
-      if (!code && ensureRoom) {
-        code = (await ensureRoom()) ?? undefined;
-      }
-      if (!code) return;
-      sendInvite(friend.puuid, code);
+      const code = roomCode ?? (await ensureRoom?.());
+      if (code) sendInvite(friend, code);
     } finally {
       setIsBusy(false);
     }
   };
 
-  const isPending = inviteState.status === "pending" || isBusy;
-  const isSent = inviteState.status === "sent";
-  const isFailed = inviteState.status === "failed";
-  const isRateLimited = !canSend && timeRemaining > 0;
-  const isDisabled = isPending || isSent || isRateLimited;
+  // Le serveur refuserait une nouvelle invitation : le bouton attend avec lui.
+  const isCooling = invite?.cooling ?? false;
+  const isPending = isBusy || (isCooling && invite?.status === "pending");
+  const isSent = isCooling && invite?.status === "sent";
+  const isFailed = invite?.status === "failed";
+  const isDisabled = isBusy || isCooling;
 
-  const buttonLabel = (() => {
-    if (isPending) return "Sending";
-    if (isSent) return "Sent";
-    if (isFailed) return "Retry";
-    if (isRateLimited) return `${timeRemaining}s`;
-    return "Invite";
-  })();
-
-  const buttonIcon = (() => {
-    if (isPending) return <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />;
-    if (isSent) return <Check className="h-3.5 w-3.5" aria-hidden />;
-    if (isFailed) return <X className="h-3.5 w-3.5" aria-hidden />;
-    return <UserPlus className="h-3.5 w-3.5" aria-hidden />;
-  })();
-
-  const buttonTitle = (() => {
-    if (isSent) return "Invitation sent!";
-    if (isFailed) {
-      const key = inviteState.error ?? "";
-      return inviteErrorMessages[key] ?? key ?? "Invite failed";
-    }
-    if (isRateLimited) return `Wait ${timeRemaining}s before retrying`;
-    if (!roomCode && ensureRoom)
-      return `Create a room and invite ${friend.summonerName}`;
-    return `Invite ${friend.summonerName} to your room`;
-  })();
+  const [buttonLabel, ButtonIcon] = isPending
+    ? (["Sending", Loader2] as const)
+    : isSent
+      ? (["Sent", Check] as const)
+      : isFailed
+        ? (["Retry", X] as const)
+        : ([invite ? "Invite again" : "Invite", UserPlus] as const);
 
   return (
     <motion.div
@@ -108,49 +73,57 @@ export function FriendCard({
           className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(34,197,94,0.5)] animate-pulse-slow"
           aria-label="Online"
         />
-        <span className="truncate text-sm font-medium text-white/90">
-          {friend.summonerName}
-        </span>
+        <div className="min-w-0">
+          <p className="m-0 truncate text-sm font-medium text-white/90">
+            {friend.summonerName}
+          </p>
+          {/* Toujours la : un lecteur d'ecran annonce la reponse a son arrivee. */}
+          <p role="status" className="m-0 text-xs text-white/70">
+            {!isAlreadyInRoom && invite && inviteAnswer(invite)}
+          </p>
+        </div>
       </div>
 
       {isAlreadyInRoom ? (
         <span
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/[0.08] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-emerald-200"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/[0.08] px-3 py-1.5 text-xs font-semibold text-emerald-200"
           title={`${friend.summonerName} is already in the room`}
         >
           <UserCheck className="h-3 w-3" aria-hidden />
           In room
         </span>
       ) : (
-        canShowInviteAction && (
-          <motion.button
-            type="button"
-            onClick={handleInvite}
-            disabled={isDisabled}
-            title={buttonTitle}
-            whileHover={reduced || isDisabled ? undefined : { y: -1 }}
-            whileTap={reduced || isDisabled ? undefined : { scale: 0.97 }}
-            transition={{ type: "spring", stiffness: 400, damping: 24 }}
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold",
-              "transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
-              "disabled:cursor-not-allowed",
-              isSent &&
-                "border border-emerald-400/40 bg-emerald-500/15 text-emerald-200",
-              isFailed &&
-                "border border-rose-400/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/20",
-              isRateLimited &&
-                "border border-white/10 bg-white/[0.04] text-white/60",
-              isPending &&
-                "border border-white/15 bg-white/[0.08] text-white/80",
-              !isSent && !isFailed && !isRateLimited && !isPending &&
-                "border border-transparent bg-accent-cta text-white shadow-accent-glow ring-1 ring-white/20 hover:shadow-accent-glow-strong"
-            )}
-          >
-            {buttonIcon}
-            <span>{buttonLabel}</span>
-          </motion.button>
-        )
+        <motion.button
+          type="button"
+          onClick={() => void handleInvite()}
+          disabled={isDisabled}
+          title={
+            roomCode
+              ? `Invite ${friend.summonerName} to your room`
+              : `Create a room and invite ${friend.summonerName}`
+          }
+          whileHover={reduced || isDisabled ? undefined : { y: -1 }}
+          whileTap={reduced || isDisabled ? undefined : { scale: 0.97 }}
+          transition={{ type: "spring", stiffness: 400, damping: 24 }}
+          className={cn(
+            "inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold",
+            "transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
+            "disabled:cursor-not-allowed",
+            isSent
+              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+              : isDisabled
+                ? "border-white/15 bg-white/[0.08] text-white/80"
+                : isFailed
+                  ? "border-rose-400/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/20"
+                  : "border-transparent bg-accent-cta text-white shadow-accent-glow ring-1 ring-white/20 hover:shadow-accent-glow-strong"
+          )}
+        >
+          <ButtonIcon
+            className={cn("h-3.5 w-3.5", isPending && "animate-spin")}
+            aria-hidden
+          />
+          <span>{buttonLabel}</span>
+        </motion.button>
       )}
     </motion.div>
   );

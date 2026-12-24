@@ -16,7 +16,6 @@ vi.mock('../roomsClient', () => ({
     createRoom: vi.fn(),
     joinRoom: vi.fn(),
     leaveRoom: vi.fn(),
-    suggestColor: vi.fn(),
     getMemberId: vi.fn(),
   },
   // We need to export the type for casting

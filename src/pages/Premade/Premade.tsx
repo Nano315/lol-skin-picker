@@ -4,22 +4,24 @@ import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Header from "@/components/layout/Header";
 import { useConnection } from "@/features/hooks/useConnection";
 import { useGameflow } from "@/features/hooks/useGameflow";
-import { RoomMemberCard } from "@/components/RoomMemberCard";
 import { useSummonerName } from "@/features/hooks/useSummonerName";
 import type { RoomMember } from "@/features/roomsClient";
-import ControlBar from "@/components/controls/ControlBar";
-import AutoRollPill from "@/components/controls/AutoRollPill";
+import RerollActions from "@/components/controls/RerollActions";
+import RollStatus from "@/components/skin/RollStatus";
+import { InvitationCard } from "@/components/social/InvitationCard";
 import { api } from "@/features/api";
 import { roomsClient } from "@/features/roomsClient";
 import { useOwnedSkins } from "@/features/hooks/useOwnedSkins";
-import { computeChromaColor } from "@/features/chromaColor";
-import { useOwnedOptions } from "@/features/premade/useOwnedOptions";
+import {
+  useReceivedInvites,
+  useSentInvites,
+} from "@/features/hooks/useInvitations";
 import { findRoomCode, inviteText } from "@/features/premade/invite";
+import { roomPlayers, roomSentence } from "@/features/premade/roomStatus";
+import { teamActionLabel } from "@/features/premade/teamAction";
 import { displayName } from "@/features/utils/displayText";
-import { findMemberBySummonerName } from "@/features/utils/summonerUtils";
 import { ConnectionStatusIndicator } from "@/components/ConnectionStatusIndicator";
 import {
-  SyncProgressBar,
   SyncFlashOverlay,
   GlassCard,
   Reveal,
@@ -28,10 +30,8 @@ import {
   CardHeader,
   Modal,
 } from "@/components/ui";
-import { SkinLineageSelector } from "@/components/rooms/SkinLineageSelector";
-import { ChromaSelector } from "@/components/rooms/ChromaSelector";
-import { Coachmark } from "@/components/coachmark/Coachmark";
-import { useCoachmark } from "@/features/onboarding/useCoachmark";
+import { RoomPlayer } from "@/components/rooms/RoomPlayer";
+import { TeamThemes } from "@/components/rooms/TeamThemes";
 import { useToast } from "@/features/hooks/useToast";
 import { trackSkinergy } from "@/features/analytics/tracker";
 import { useOnlineFriends } from "@/features/hooks/useOnlineFriends";
@@ -42,12 +42,16 @@ import {
   LogOut,
   Plus,
   KeyRound,
+  Sparkles,
   UserMinus,
   UserPlus,
   WifiOff,
 } from "lucide-react";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { cn } from "@/lib/utils";
+
+/** Assez opaque pour que rien du decor ne passe sous le texte. */
+const PANEL = "border border-white/[0.08] bg-bg/90 shadow-glass backdrop-blur-xl";
 
 /** Fenetre ouverte par-dessus la room : une seule a la fois. */
 type RoomDialog =
@@ -71,7 +75,6 @@ export function PremadePage() {
     join,
     leave,
     retry,
-    suggestColor,
     suggestedColorsMap,
     clearSuggestions,
   } = useRooms();
@@ -85,55 +88,13 @@ export function PremadePage() {
     if (!joined) setDialog(null);
   }, [joined]);
 
-  // Calcule par OwnedOptionsConnector (monte dans AppShell) : le calcul doit
-  // survivre a la navigation, la page ne fait que le lire.
-  const {
-    options: skinOptions,
-    isSyncing,
-    progress: syncProgress,
-  } = useOwnedOptions();
-
-  // Track previous phase to detect when leaving ChampSelect
-  const prevPhaseRef = useRef(phase);
+  // Les suggestions ne valent que pour la partie en cours.
   useEffect(() => {
-    // Clear suggestions and reset selectors when phase changes from ChampSelect to something else
-    if (prevPhaseRef.current === "ChampSelect" && phase !== "ChampSelect") {
-      clearSuggestions();
-      setActiveSkinLineId(null);
-      setActiveChromaColor(null);
-    }
-    prevPhaseRef.current = phase;
+    if (phase !== "ChampSelect") clearSuggestions();
   }, [phase, clearSuggestions]);
-
-  // Track previous room members to clear suggestions when someone leaves
-  const prevMemberIdsRef = useRef<string[]>([]);
-  useEffect(() => {
-    const currentMemberIds = room?.members.map((m) => m.id) ?? [];
-    const prevMemberIds = prevMemberIdsRef.current;
-
-    // Check if any member left
-    const leftMembers = prevMemberIds.filter(
-      (id) => !currentMemberIds.includes(id),
-    );
-    if (leftMembers.length > 0 && Object.keys(suggestedColorsMap).length > 0) {
-      // Clear suggestions from members who left
-      const hasLeftMemberSuggestion = leftMembers.some(
-        (id) => suggestedColorsMap[id],
-      );
-      if (hasLeftMemberSuggestion) {
-        clearSuggestions();
-      }
-    }
-
-    prevMemberIdsRef.current = currentMemberIds;
-  }, [room?.members, suggestedColorsMap, clearSuggestions]);
 
   // State for sync flash overlay
   const [showSyncFlash, setShowSyncFlash] = useState<string | null>(null);
-
-  // Active sync states
-  const [activeSkinLineId, setActiveSkinLineId] = useState<number | null>(null);
-  const [activeChromaColor, setActiveChromaColor] = useState<string | null>(null);
 
   // RoomSyncConnector applique la combinaison et l'annonce ; ici, le seul halo.
   useEffect(
@@ -150,6 +111,8 @@ export function PremadePage() {
 
   // Online friends (Story 4.4) - consumes global presenceStore
   const { onlineFriends } = useOnlineFriends();
+  const invitations = useReceivedInvites();
+  const sentInvites = useSentInvites(room?.code);
 
   // Names of members currently in the room (used to disable the invite action
   // for friends who have already joined).
@@ -181,144 +144,6 @@ export function PremadePage() {
       ensureRoomInFlight.current = null;
     }
   }, [summonerName, canUseRooms, create]);
-
-  // --- Construction des 5 slots logiques (1..5) + ordre visuel 4-2-1-3-5 ---
-  const orderedSlots = useMemo<
-    { member: RoomMember | null; slotIndex: number }[]
-  >(() => {
-    const members = room?.members ?? [];
-
-    if (members.length === 0) {
-      return Array.from({ length: 5 }, (_, i) => ({
-        member: null,
-        slotIndex: i,
-      }));
-    }
-
-    // memberId d'abord (fiable) ; le pseudo ne sert que de repli quand le
-    // socket n'a pas encore rejoint la room.
-    const selfId = roomsClient.getMemberId();
-    const selfMember: RoomMember =
-      (selfId ? members.find((m) => m.id === selfId) : undefined) ??
-      findMemberBySummonerName(members, summonerName) ??
-      members[0];
-
-    const others = members.filter((m) => m !== selfMember);
-
-    const logicalSlots: (RoomMember | null)[] = Array(5).fill(null);
-    logicalSlots[0] = selfMember;
-
-    for (let i = 0; i < 4 && i < others.length; i++) {
-      logicalSlots[i + 1] = others[i];
-    }
-
-    const indexOrder = [3, 1, 0, 2, 4];
-
-    return indexOrder.map((idx) => ({
-      member: logicalSlots[idx],
-      slotIndex: idx,
-    }));
-  }, [room?.members, summonerName]);
-
-  const isOwner =
-    !!room &&
-    (() => {
-      const selfId = roomsClient.getMemberId();
-      if (selfId) return room.ownerId === selfId;
-      // Repli avant l'attachement du socket : sert uniquement a l'affichage,
-      // le serveur revalide toute action owner-only.
-      const self = findMemberBySummonerName(room.members, summonerName);
-      return !!self && room.ownerId === self.id;
-    })();
-
-  const handleApplySkinLine = (skinLineId: number | null) => {
-    setActiveSkinLineId(skinLineId);
-    if (skinLineId !== null) {
-      setActiveChromaColor(null); // Deselect chroma when selecting a new skin line
-      roomsClient.applySkinLineSynergy(skinLineId);
-    } else {
-      // Going back to "Default" — also reset chroma
-      setActiveChromaColor(null);
-    }
-  };
-
-  const handleApplyChroma = (color: string | null) => {
-    setActiveChromaColor(color);
-    if (color !== null) {
-      // If no skin line is active, apply chroma directly
-      // If a skin line IS active, keep the skin line and apply the chroma within that context
-      roomsClient.requestGroupReroll({
-        type: "sameColor",
-        color,
-        skinLineId: activeSkinLineId ?? undefined,
-      });
-    }
-  };
-
-  // Number of room members who have submitted owned-options for their locked
-  // champion. This is the denominator used in synergy badges ("2/3" = 2 of 3
-  // ready players share this option). Auto-updates on every room-state push
-  // because `member.isReady` flips to true on `owned-options` and back to
-  // false when the member changes champion.
-  const readyMembersCount = useMemo(
-    () => (room?.members ?? []).filter((m) => m.isReady).length,
-    [room?.members]
-  );
-
-  // Filter chroma synergies by active skin line and recompute the per-color
-  // member count contextual to that skin line.
-  //
-  // Without an active skin line, the badge shows "X/Y" where X = ready members
-  // owning *any* skin in this color. With a skin line selected, the badge
-  // narrows to "X/Y" = ready members owning a skin in that color **AND** in
-  // the active skin line — because just owning a Coven skin AND a Star Guardian
-  // pink skin doesn't mean you have a pink Star Guardian skin.
-  const filteredChromaSynergies = useMemo(() => {
-    if (!room?.synergy?.colors) return [];
-
-    if (activeSkinLineId === null) {
-      // No skin-line context: trust the server-computed members[] as-is.
-      return room.synergy.colors;
-    }
-
-    // Build a per-color contextual member set by walking each ready member's
-    // own options for ones matching (color × activeSkinLineId).
-    const readyMembers = (room.members ?? []).filter((m) => m.isReady);
-    const contextualMembersByColor = new Map<string, string[]>();
-    for (const m of readyMembers) {
-      const seen = new Set<string>();
-      for (const opt of m.options ?? []) {
-        if (
-          opt.skinLineId === activeSkinLineId &&
-          opt.auraColor &&
-          !seen.has(opt.auraColor)
-        ) {
-          seen.add(opt.auraColor);
-          const list = contextualMembersByColor.get(opt.auraColor) ?? [];
-          list.push(m.id);
-          contextualMembersByColor.set(opt.auraColor, list);
-        }
-      }
-    }
-
-    return room.synergy.colors
-      .flatMap((c) => {
-        const contextual = contextualMembersByColor.get(c.color);
-        // Drop colors that no ready member owns within the active skin line.
-        if (!contextual || contextual.length === 0) return [];
-        // Override `members[]` with the contextual list so the badge shows the
-        // skin-line-aware count. Other fields (coverage, combinationCount) are
-        // preserved as-is — they're not displayed but kept stable for any
-        // future consumer that relies on them.
-        return [{ ...c, members: contextual }];
-      })
-      // Re-sort by the contextual member count (largest first) — the server's
-      // original sort was based on the *global* members[], so once we narrow
-      // it to the active skin line a color that was originally on top can
-      // legitimately drop below others. `sort` is stable, so colors with the
-      // same contextual count keep the server's tiebreaker order.
-      .sort((a, b) => b.members.length - a.members.length);
-  }, [room?.synergy?.colors, room?.members, activeSkinLineId]);
 
   const copyInvite = async () => {
     const roomCode = await ensureRoom();
@@ -360,21 +185,22 @@ export function PremadePage() {
     prevSynergyCountRef.current = synergyCount;
   }, [room?.synergy?.colors]);
 
-  // Couche 3 — coachmark on the synergy panel. Owner-only feature, fired the
-  // first time the panel actually has something to act on (in champ select,
-  // synergies computed). Showing it earlier — e.g. just on entering the page
-  // — would point at empty selectors and confuse rather than teach.
-  const hasSynergiesToActOn =
-    isOwner &&
-    phase === "ChampSelect" &&
-    !!room?.synergy &&
-    ((room.synergy.colors?.length ?? 0) > 0 ||
-      (room.synergy.skinLines?.length ?? 0) > 0);
-  const synergyCoach = useCoachmark("synergyCoachSeen", hasSynergiesToActOn);
+  const invitationList = invitations.length > 0 && (
+    <ul
+      aria-label="Invitations"
+      className="m-0 flex list-none flex-col gap-3 p-0"
+    >
+      {invitations.map((invitation) => (
+        <li key={invitation.fromPuuid}>
+          <InvitationCard invitation={invitation} />
+        </li>
+      ))}
+    </ul>
+  );
 
   /* ===================== VUE "PAS ENCORE DANS UNE ROOM" ===================== */
 
-  if (!joined) {
+  if (!joined || !room) {
     // LoL must be running for any room action to do anything (we need a
     // summonerName for create/join, and the friends presence list comes from
     // the LCU). Replacing the disabled-buttons soup with a focused
@@ -413,12 +239,13 @@ export function PremadePage() {
       <div className="app">
         <Header status={status} phase={phase} iconId={iconId} />
         <main className="relative flex flex-col items-center px-4 pb-12 pt-7">
-          <div className="mx-auto w-full max-w-[1200px] px-2 sm:px-4">
+          <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-2 sm:px-4">
             <ConnectionStatusIndicator
               error={error}
               isConnected={isConnected}
               onRetry={canRetry ? retry : undefined}
             />
+            {invitationList}
             <div className="grid grid-cols-12 gap-6">
               {/* ---------- Create Room ---------- */}
               <Reveal delay={0} className="col-span-12 md:col-span-6">
@@ -533,186 +360,160 @@ export function PremadePage() {
 
   /* ===================== VUE "DANS UNE ROOM" ===================== */
 
-  const owner = room?.members.find((m) => m.id === room.ownerId);
+  const selfId = roomsClient.getMemberId();
+  const isOwner = room.ownerId === selfId;
+  const inChampSelect = isConnected && phase === "ChampSelect";
+  const teamAction = isOwner
+    ? teamActionLabel(room, selfId, inChampSelect)
+    : null;
+  // Soi d'abord ; le tri est stable, les autres gardent leur ordre d'arrivee.
+  const players = roomPlayers(room, selfId, inChampSelect).sort(
+    (a, b) => Number(b.isSelf) - Number(a.isSelf)
+  );
+  const teamButton = isOwner && (
+    <Button
+      size="lg"
+      className="flex-[2] max-lg:px-4"
+      icon={<Sparkles className="h-5 w-5 shrink-0" aria-hidden />}
+      onClick={() => roomsClient.requestGroupReroll()}
+      disabled={!teamAction}
+      title={
+        teamAction
+          ? "New team theme for everyone ready"
+          : "No team theme to roll"
+      }
+    >
+      {teamAction ?? "Reroll team"}
+    </Button>
+  );
+  const inviteAnswers = sentInvites
+    .filter((i) => i.status === "sent" || i.status === "declined")
+    .map(
+      (i) =>
+        `${displayName(i.name)} ${
+          i.status === "sent" ? "hasn't answered yet" : "declined"
+        }`
+    );
 
   return (
     <div className="app">
       <Header status={status} phase={phase} iconId={iconId} />
-      <main className="relative flex flex-col items-center px-4 pb-12 pt-7">
-        <div className="mx-auto w-full max-w-[1200px] px-2 sm:px-4">
-          <ConnectionStatusIndicator
-            error={error}
-            isConnected={isConnected}
-            onRetry={canRetry ? retry : undefined}
-          />
-          <div className="grid grid-cols-12 gap-6">
-            {/* ---------- Members Card ---------- */}
-            <Reveal delay={0} className="col-span-12">
-              <GlassCard className="flex flex-col gap-5">
-                <CardHeader
-                  eyebrow={
-                    isOwner
-                      ? "You're the room owner"
-                      : `${displayName(owner?.name)}'s room`
-                  }
-                  title={
-                    <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                      <span>
-                        Room{" "}
-                        <span className="select-all font-mono tracking-[0.08em]">
-                          {room?.code}
-                        </span>
-                      </span>
-                      {copyInviteButton}
-                    </span>
-                  }
-                  trailing={
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        (room?.members.length ?? 0) > 1
-                          ? setDialog({ kind: "leave" })
-                          : leave()
-                      }
-                      icon={<LogOut className="h-4 w-4" aria-hidden />}
-                    >
-                      Leave room
-                    </Button>
-                  }
-                />
+      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-2.5 py-3">
+        <ConnectionStatusIndicator
+          error={error}
+          isConnected={isConnected}
+          onRetry={canRetry ? retry : undefined}
+        />
+        {/* Pendant la selection, l'equipe garde toute la place. */}
+        {!inChampSelect && invitationList}
 
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-                  {orderedSlots.map(({ member, slotIndex }) => {
-                    const suggestion = member
-                      ? suggestedColorsMap[member.id]
-                      : undefined;
-
-                    const handleApplySuggestion = () => {
-                      if (!suggestion || !room || !member) return;
-                      (async () => {
-                        const color = await computeChromaColor({
-                          championId: member.championId,
-                          skinId: suggestion.skinId,
-                          chromaId: suggestion.chromaId,
-                        });
-                        if (color)
-                          roomsClient.requestGroupReroll({
-                            type: "sameColor",
-                            color,
-                            sourceMemberId: member.id,
-                          });
-                      })();
-                    };
-
-                    const cardIsOwner =
-                      !!member && !!room && room.ownerId === member.id;
-                    // Owner sees a kick button on every other member's card.
-                    // Self-card and empty slots get no button.
-                    const canKickThisMember =
-                      isOwner &&
-                      !!member &&
-                      !cardIsOwner; // never kick the owner (yourself)
-
-                    return (
-                      <RoomMemberCard
-                        key={member?.id ?? `empty-${slotIndex}`}
-                        member={member ?? undefined}
-                        slotIndex={slotIndex}
-                        isOwner={cardIsOwner}
-                        onInvite={() => setDialog({ kind: "invite" })}
-                        onKick={
-                          canKickThisMember
-                            ? (m) => setDialog({ kind: "kick", member: m })
-                            : undefined
-                        }
-                        suggestedSkinId={
-                          isOwner && suggestion ? suggestion.skinId : undefined
-                        }
-                        suggestedChromaId={
-                          isOwner && suggestion ? suggestion.chromaId : undefined
-                        }
-                        onApplySuggestion={
-                          isOwner && suggestion
-                            ? handleApplySuggestion
-                            : undefined
-                        }
-                      />
-                    );
-                  })}
-                </div>
-              </GlassCard>
-            </Reveal>
-
-            {/* ---------- Actions Card ---------- */}
-            <Reveal delay={0.08} className="col-span-12">
-              <GlassCard className="flex flex-col gap-4">
-                <CardHeader
-                  eyebrow="Actions"
-                  title="Room controls"
-                  // Dans le coin, pas centre contre la pile de titres.
-                  trailing={<AutoRollPill className="-mt-1 self-start" />}
-                />
-                <div className="relative flex flex-col gap-3">
-                  {isSyncing && (
-                    <SyncProgressBar
-                      progress={syncProgress}
-                      label="Checking your skins..."
-                    />
-                  )}
-                  {isOwner && room && room.synergy && phase === "ChampSelect" && (
-                    <>
-                      {/* No auto-dismiss on apply: like the rerollCoach,
-                          owners might brush the selectors before noticing
-                          the callout. "Got it" is the single dismissal
-                          path so the hint stays around long enough to be
-                          read. */}
-                      <SkinLineageSelector
-                        synergies={room.synergy.skinLines}
-                        onApply={handleApplySkinLine}
-                        activeId={activeSkinLineId}
-                        totalMembers={readyMembersCount}
-                        disabled={isSyncing}
-                      />
-                      <ChromaSelector
-                        synergies={filteredChromaSynergies}
-                        onApply={handleApplyChroma}
-                        activeColor={activeChromaColor}
-                        totalMembers={readyMembersCount}
-                        disabled={isSyncing}
-                      />
-                      {/* Inline below the selectors, centered. Same reason
-                          as rerollCoach — absolute-below-card placement is
-                          unreliable when the Actions card sits at the
-                          bottom of a scrollable page. */}
-                      <Coachmark
-                        visible={synergyCoach.visible}
-                        onDismiss={synergyCoach.dismiss}
-                        arrow="top"
-                        className="mx-auto mt-3"
-                        title="Pick the team theme"
-                        description="Choose a skin line or a color. Everyone who owns one gets a matching skin."
-                      />
-                    </>
-                  )}
-                  <ControlBar
-                    phase={phase}
-                    status={status}
-                    selection={selection}
-                    skins={skins}
-                    onChanged={() => api.getSelection().then(setSelection)}
-                    room={room ?? undefined}
-                    isOwner={isOwner || false}
-                    skinOptions={skinOptions}
-                    isSyncing={isSyncing}
-                    syncProgress={syncProgress}
-                    suggestColor={suggestColor}
-                  />
-                </div>
-              </GlassCard>
-            </Reveal>
+        <header className={cn(PANEL, "flex flex-col gap-2 rounded-2xl px-4 py-2")}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 className="m-0 text-base font-semibold text-white">
+              Room{" "}
+              <span className="select-all font-mono tracking-[0.08em]">
+                {room.code}
+              </span>
+            </h2>
+            {copyInviteButton}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto"
+              onClick={() =>
+                room.members.length > 1
+                  ? setDialog({ kind: "leave" })
+                  : leave()
+              }
+              icon={<LogOut className="h-4 w-4" aria-hidden />}
+            >
+              Leave room
+            </Button>
           </div>
-        </div>
+          <p
+            role="status"
+            className="m-0 text-xl font-bold leading-7 text-white"
+          >
+            {roomSentence(room, selfId, inChampSelect)}
+          </p>
+        </header>
+
+        <ul
+          className={cn(
+            "m-0 flex flex-1 list-none flex-col gap-1.5 p-0",
+            inChampSelect ? "[&>li]:max-h-36" : "[&>li]:max-h-20"
+          )}
+        >
+          {players.map((player) => {
+            const member = room.members.find((m) => m.id === player.id)!;
+            return (
+              <RoomPlayer
+                key={player.id}
+                member={member}
+                player={player}
+                skinName={
+                  player.isSelf
+                    ? skins.find((s) => s.id === member.skinId)?.name
+                    : undefined
+                }
+                state={
+                  player.isSelf && inChampSelect ? (
+                    <RollStatus
+                      selection={selection}
+                      skins={skins}
+                      className="text-sm"
+                    />
+                  ) : undefined
+                }
+                suggestion={isOwner ? suggestedColorsMap[player.id] : undefined}
+                onKick={
+                  isOwner && !player.isSelf
+                    ? () => setDialog({ kind: "kick", member })
+                    : undefined
+                }
+              />
+            );
+          })}
+          {room.members.length < 5 && (
+            <li className="flex flex-wrap items-center gap-x-4 rounded-2xl border border-dashed border-white/20 pr-4 text-sm">
+              <button
+                type="button"
+                onClick={() => setDialog({ kind: "invite" })}
+                className="flex min-h-12 flex-1 items-center gap-3 rounded-2xl px-4 font-semibold text-white/90 transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/90"
+              >
+                <UserPlus className="h-4 w-4" aria-hidden />
+                Invite a friend
+              </button>
+              <span role="status" className="text-white/75">
+                {inviteAnswers.join(" · ")}
+              </span>
+            </li>
+          )}
+        </ul>
+
+        {/* Hors selection, seul un chef que l'equipe attend a quelque chose a lancer. */}
+        {(inChampSelect || teamAction) && (
+          <div
+            className={cn(
+              PANEL,
+              "sticky bottom-3 z-10 flex flex-col gap-3 rounded-3xl p-4"
+            )}
+          >
+            <TeamThemes room={room} selfId={selfId} />
+            {inChampSelect ? (
+              <RerollActions
+                room
+                selection={selection}
+                skins={skins}
+                onChanged={() => api.getSelection().then(setSelection)}
+              >
+                {teamButton}
+              </RerollActions>
+            ) : (
+              teamButton
+            )}
+          </div>
+        )}
       </main>
 
       {/* Sync Flash Overlay */}
@@ -734,7 +535,7 @@ export function PremadePage() {
           >
             <OnlineFriendsList
               friends={onlineFriends}
-              currentRoomCode={room?.code}
+              currentRoomCode={room.code}
               roomMemberNames={roomMemberNames}
               isLcuConnected={isConnected}
             />
@@ -759,7 +560,7 @@ export function PremadePage() {
             <p className="m-0">
               Your friends stay in it
               {isOwner && ", and one of them becomes the room owner"}. You can
-              come back with the code {room?.code}.
+              come back with the code {room.code}.
             </p>
           </Modal>
         )}

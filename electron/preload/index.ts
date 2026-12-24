@@ -28,6 +28,9 @@ const api = {
   getSkinLine: (skinId: number) => ipcRenderer.invoke("lcu:getSkinLine", skinId) as Promise<SkinLineInfo | null>,
   getSkinLines: () => ipcRenderer.invoke("lcu:getSkinLines") as Promise<SkinLineInfo[]>,
 
+  getChampionName: (championId: number) =>
+    ipcRenderer.invoke("lcu:getChampionName", championId) as Promise<string>,
+
   /* Chroma Color (fixes CORS) */
   getChromaColor: (params: { championId: number; skinId: number; chromaId: number }) =>
     ipcRenderer.invoke("lcu:getChromaColor", params) as Promise<string | null>,

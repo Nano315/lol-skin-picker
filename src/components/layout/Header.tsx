@@ -8,21 +8,21 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Library, Settings as SettingsIcon, User, Users } from "lucide-react";
 import fallbackIcon from "/fallback-icon.png?url";
 import appIcon from "/icon.ico?url";
-import { useInvitationBadgeCount } from "@/features/hooks/useInvitationQueue";
+import { useReceivedInvites } from "@/features/hooks/useInvitations";
 import { SocketConnectionIndicator } from "@/components/common/SocketConnectionIndicator";
 import { roomsClient } from "@/features/roomsClient";
+import { displayName } from "@/features/utils/displayText";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
   to: string;
   label: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
-  withBadge?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Solo", icon: User },
-  { to: "/premade", label: "Premade", icon: Users, withBadge: true },
+  { to: "/premade", label: "Premade", icon: Users },
   { to: "/library", label: "Library", icon: Library },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ];
@@ -37,10 +37,13 @@ export default function Header({
   iconId: number | null;
 }) {
   const location = useLocation();
-  const invitationCount = useInvitationBadgeCount();
+  const invitations = useReceivedInvites();
+  const invitationText =
+    invitations.length === 1
+      ? `${displayName(invitations[0].fromName)} invites you to their room`
+      : `${invitations.length} room invitations`;
   const reduced = useReducedMotion();
   const onPremade = location.pathname === "/premade";
-  const showBadge = invitationCount > 0 && !onPremade;
   const roomSize = useSyncExternalStore(
     (onChange) => roomsClient.subscribe(onChange),
     () => roomsClient.getCurrentRoom()?.members.length ?? 0
@@ -129,9 +132,13 @@ export default function Header({
                         )}
                       </span>
                     </span>
-                    {item.withBadge && showBadge && (
-                      <span className="absolute -right-1 -top-1 z-20 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-bg">
-                        {invitationCount}
+                    {item.to === "/premade" && invitations.length > 0 && (
+                      <span
+                        title={invitationText}
+                        className="absolute -right-1.5 -top-1.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white ring-2 ring-bg"
+                      >
+                        <span aria-hidden>{invitations.length}</span>
+                        <span className="sr-only">{invitationText}</span>
                       </span>
                     )}
                   </>

@@ -27,10 +27,10 @@ describe("projectRoomForCompanion", () => {
 
   it("marque owner et self sur le bon membre", () => {
     const state = projectRoomForCompanion(room(), "m2");
-    expect(state?.isOwner).toBe(false);
     expect(state?.members.find((m) => m.id === "m2")?.isSelf).toBe(true);
     expect(state?.members.find((m) => m.id === "m1")?.isSelf).toBe(false);
     expect(state?.members.find((m) => m.id === "m1")?.isOwner).toBe(true);
+    expect(state?.members.find((m) => m.id === "m2")?.isOwner).toBe(false);
   });
 
   it("borne les pseudos avant qu'ils traversent le relais IPC", () => {
@@ -44,26 +44,11 @@ describe("projectRoomForCompanion", () => {
     expect(name.endsWith("…")).toBe(true);
   });
 
-  it("reconnait l'owner quand c'est nous", () => {
-    expect(projectRoomForCompanion(room(), "m1")?.isOwner).toBe(true);
-  });
-
-  it("ne declare personne owner quand l'identite est inconnue", () => {
-    // getMemberId() est null avant l'attribution du token : sans le garde
-    // `!!selfId`, un ownerId lui aussi vide aurait rendu tout le monde owner.
-    const state = projectRoomForCompanion(
-      room({ ownerId: "" }),
-      null
-    );
-    expect(state?.isOwner).toBe(false);
-    expect(state?.members.every((m) => !m.isSelf)).toBe(true);
-  });
-
-  describe("synergie", () => {
-    const withSynergy = room({
+  describe("avec un theme possible", () => {
+    const withTheme = room({
       members: [
-        member({ id: "m1", isReady: true }),
-        member({ id: "m2", isReady: true }),
+        member({ id: "m1", championId: 103, isReady: true }),
+        member({ id: "m2", championId: 99, isReady: true }),
         member({ id: "m3", isReady: false }),
       ],
       synergy: {
@@ -75,47 +60,32 @@ describe("projectRoomForCompanion", () => {
             coverage: 2,
             combinationCount: 4,
           },
-          {
-            type: "sameColor",
-            color: "#f472b6",
-            members: ["m1"],
-            coverage: 1,
-            combinationCount: 1,
-          },
         ],
         skinLines: [],
       },
     });
 
-    it("retient la premiere couleur — le serveur trie par taille decroissante", () => {
-      const state = projectRoomForCompanion(withSynergy, "m1");
-      expect(state?.synergyColor).toBe("#22d3ee");
-      expect(state?.synergyCount).toBe(2);
-    });
-
-    it("marque inSynergy uniquement sur les membres de la couleur dominante", () => {
-      const state = projectRoomForCompanion(withSynergy, "m1");
-      expect(state?.members.find((m) => m.id === "m1")?.inSynergy).toBe(true);
-      expect(state?.members.find((m) => m.id === "m2")?.inSynergy).toBe(true);
-      expect(state?.members.find((m) => m.id === "m3")?.inSynergy).toBe(false);
-    });
-
-    it("compte comme prets les seuls membres ayant soumis leurs options", () => {
-      expect(projectRoomForCompanion(withSynergy, "m1")?.readyCount).toBe(2);
+    it("dit qui on attend, comme la fenetre", () => {
+      const state = projectRoomForCompanion(withTheme, "m2");
+      expect(state?.sentence).toBe(
+        "Waiting for player-m3 to lock in. 2 of 3 ready."
+      );
+      expect(state?.members.map((m) => m.status)).toEqual([
+        "ready",
+        "ready",
+        "choosing",
+      ]);
     });
 
     it("ne propose le bouton d'equipe qu'au proprietaire", () => {
-      expect(projectRoomForCompanion(withSynergy, "m1")?.teamAction).toBe(
-        "Start without player-m3"
-      );
-      expect(projectRoomForCompanion(withSynergy, "m2")?.teamAction).toBeNull();
-    });
+      const action = (over: Partial<RoomState>, selfId: string | null) =>
+        projectRoomForCompanion({ ...withTheme, ...over }, selfId)?.teamAction;
 
-    it("reste neutre quand aucune synergie n'est trouvee", () => {
-      const state = projectRoomForCompanion(room(), "m1");
-      expect(state?.synergyColor).toBeNull();
-      expect(state?.synergyCount).toBe(0);
-      expect(state?.members.every((m) => !m.inSynergy)).toBe(true);
+      expect(action({}, "m1")).toBe("Start without player-m3");
+      expect(action({}, "m2")).toBeNull();
+      // getMemberId() est null avant l'attribution du token : sans le garde
+      // `!!selfId`, un ownerId lui aussi vide aurait rendu tout le monde owner.
+      expect(action({ ownerId: "" }, null)).toBeNull();
     });
   });
 

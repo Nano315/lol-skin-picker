@@ -118,7 +118,6 @@ export function useRooms() {
     join,
     leave,
     retry,
-    suggestColor: roomsClient.suggestColor.bind(roomsClient),
     suggestedColorsMap,
     clearSuggestions,
   };

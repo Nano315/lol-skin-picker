@@ -250,8 +250,6 @@ export default function Solo() {
 
           <div className="sticky bottom-3 z-10 flex flex-col gap-3 rounded-3xl border border-white/[0.08] bg-bg/90 p-4 shadow-glass backdrop-blur-xl">
             <RerollActions
-              phase={phase}
-              status={status}
               selection={selection}
               skins={skins}
               onChanged={refreshSelection}

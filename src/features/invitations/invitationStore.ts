@@ -1,11 +1,11 @@
 // src/features/invitations/invitationStore.ts
 /**
- * Global store for managing invitation state across components.
+ * Global store for room invitations, received and sent.
  * Uses a pub/sub pattern to notify subscribers of changes.
- * Extended in Story 4.10 to handle sent/failed events.
  */
 
-import type { InviteFailureReason } from "../types";
+import type { InviteFailureReason, OnlineFriend } from "../types";
+import { inviteErrorMessages } from "../utils/errorMessages";
 
 export interface Invitation {
   fromPuuid: string;
@@ -14,56 +14,44 @@ export interface Invitation {
   receivedAt: number;
 }
 
-export interface SentInviteResult {
-  targetPuuid: string;
-  success: boolean;
+/** Derniere invitation envoyee a un ami. */
+export interface SentInvite {
+  puuid: string;
+  name: string;
+  roomCode: string;
+  status: "pending" | "sent" | "declined" | "failed";
   error?: InviteFailureReason;
-  timestamp: number;
+  /** Trop tot pour reinviter cet ami. */
+  cooling: boolean;
+}
+
+/** Ce que l'ami a repondu, ou pourquoi il n'a rien recu. */
+export function inviteAnswer({ status, error }: SentInvite): string {
+  if (status === "sent") return "No answer yet";
+  if (status === "declined") return "Declined";
+  if (status === "failed")
+    return inviteErrorMessages[error ?? ""] ?? "Not sent. Try again.";
+  return "";
 }
 
 type Listener = () => void;
 
-const RATE_LIMIT_MS = 10000; // 10 seconds
+/** Le serveur refuse de reinviter le meme ami pendant 10 s ; la marge couvre le trajet. */
+const COOLDOWN_MS = 10_500;
 
 /**
  * Plafond de la file d'invitations recues.
  *
  * 5 est genereux au regard de l'usage reel (une room fait 5 joueurs) tout en
- * bornant le harcelement : au-dela, l'UI ne peut plus etre noyee ni le son
- * de notification declenche en boucle.
+ * bornant le harcelement : au-dela, l'UI ne peut plus etre noyee.
  */
 const MAX_PENDING_INVITATIONS = 5;
 
 class InvitationStore {
   private invitations: Invitation[] = [];
+  private sent: SentInvite[] = [];
+  private cooldowns = new Map<string, ReturnType<typeof setTimeout>>();
   private listeners = new Set<Listener>();
-  // Track sent invites: puuid -> timestamp (Story 4.10)
-  private sentInvites = new Map<string, number>();
-  // Track last result for UI feedback (Story 4.10)
-  private _lastResult: SentInviteResult | null = null;
-  // Track pending invite target
-  private _pendingTarget: string | null = null;
-  // Timer for auto-clearing _lastResult; cancelled if another result arrives
-  // first so a stale timer cannot wipe a newer result.
-  private _clearResultTimer: ReturnType<typeof setTimeout> | null = null;
-
-  private scheduleClear(token: SentInviteResult): void {
-    if (this._clearResultTimer !== null) {
-      clearTimeout(this._clearResultTimer);
-    }
-    this._clearResultTimer = setTimeout(() => {
-      this._clearResultTimer = null;
-      if (this._lastResult === token) {
-        this._lastResult = null;
-        this.notify();
-      }
-    }, 3000);
-  }
-
-  subscribe(listener: Listener): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  }
 
   private notify() {
     for (const listener of this.listeners) {
@@ -71,143 +59,108 @@ class InvitationStore {
     }
   }
 
-  // --- Received Invitations Queue ---
+  // Fonctions flechees : `useSyncExternalStore` les appelle sans `this`.
+  subscribe = (listener: Listener): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
 
-  getInvitations(): Invitation[] {
-    return this.invitations;
-  }
+  getInvitations = (): Invitation[] => this.invitations;
 
-  getCurrentInvitation(): Invitation | null {
-    return this.invitations[0] ?? null;
-  }
+  getSent = (): SentInvite[] => this.sent;
 
-  getQueueLength(): number {
-    return this.invitations.length;
-  }
+  // --- Invitations recues ---
 
   addInvitation(invitation: Invitation): void {
-    // Don't add duplicate from same sender
-    if (this.invitations.some((i) => i.fromPuuid === invitation.fromPuuid)) {
-      return;
-    }
+    // La derniere invitation d'un ami remplace la precedente : il a pu changer
+    // de room entre-temps.
+    const others = this.invitations.filter(
+      (i) => i.fromPuuid !== invitation.fromPuuid
+    );
     // File bornee. La deduplication par expediteur ci-dessus limite deja un
     // spammeur unique a une entree, mais l'autorisation d'inviter repose sur une
     // liste d'amis AUTO-DECLAREE cote serveur : un attaquant peut se declarer
     // ami depuis autant de puuid distincts qu'il veut et remplir la file.
     // Au-dela du plafond on ignore les nouvelles invitations plutot que
-    // d'evincer les anciennes : l'utilisateur traite sa file dans l'ordre, et
-    // un flood ne doit pas pouvoir chasser une invitation legitime.
-    if (this.invitations.length >= MAX_PENDING_INVITATIONS) {
-      return;
-    }
-    this.invitations = [...this.invitations, invitation];
+    // d'evincer les anciennes : un flood ne doit pas pouvoir chasser une
+    // invitation legitime.
+    if (others.length >= MAX_PENDING_INVITATIONS) return;
+    this.invitations = [...others, invitation];
     this.notify();
   }
 
   removeInvitation(fromPuuid: string): void {
-    this.invitations = this.invitations.filter((i) => i.fromPuuid !== fromPuuid);
+    this.dropInvitations((i) => i.fromPuuid === fromPuuid);
+  }
+
+  /** Room fermee, ou deja rejointe. */
+  removeRoom(roomCode: string): void {
+    this.dropInvitations((i) => i.roomCode === roomCode);
+  }
+
+  private dropInvitations(isGone: (i: Invitation) => boolean): void {
+    if (!this.invitations.some(isGone)) return;
+    this.invitations = this.invitations.filter((i) => !isGone(i));
     this.notify();
   }
 
-  clearAll(): void {
-    this.invitations = [];
+  // --- Invitations envoyees ---
+
+  addSent(friend: OnlineFriend, roomCode: string): void {
+    this.sent = [
+      ...this.sent.filter((i) => i.puuid !== friend.puuid),
+      {
+        puuid: friend.puuid,
+        name: friend.summonerName,
+        roomCode,
+        status: "pending",
+        cooling: true,
+      },
+    ];
+    this.notify();
+
+    clearTimeout(this.cooldowns.get(friend.puuid));
+    this.cooldowns.set(
+      friend.puuid,
+      setTimeout(() => this.endCooldown(friend.puuid), COOLDOWN_MS)
+    );
+  }
+
+  private endCooldown(puuid: string): void {
+    // Toujours rien du serveur : l'invitation s'est perdue.
+    const lost = this.sent.some(
+      (i) => i.puuid === puuid && i.status === "pending"
+    );
+    if (lost) this.failSent("not_identified", puuid);
+    else this.updateSent(puuid, { cooling: false });
+  }
+
+  updateSent(puuid: string, change: Partial<SentInvite>): void {
+    this.sent = this.sent.map((i) =>
+      i.puuid === puuid ? { ...i, ...change } : i
+    );
     this.notify();
   }
 
-  // --- Sent Invitations Tracking (Story 4.10) ---
-
-  getPendingTarget(): string | null {
-    return this._pendingTarget;
+  /** Sans `puuid`, c'est le serveur qui refuse : il repond dans l'ordre des envois. */
+  failSent(error: InviteFailureReason, puuid?: string): void {
+    const refused = this.sent.find(
+      (i) => i.status === "pending" && (!puuid || i.puuid === puuid)
+    );
+    if (refused)
+      this.updateSent(refused.puuid, {
+        status: "failed",
+        error,
+        cooling: false,
+      });
   }
 
-  setPendingTarget(targetPuuid: string | null): void {
-    this._pendingTarget = targetPuuid;
+  /** Amis arrives dans la room : leur invitation a eu sa reponse. */
+  forgetSent(names: string[]): void {
+    const waiting = this.sent.filter((i) => !names.includes(i.name));
+    if (waiting.length === this.sent.length) return;
+    this.sent = waiting;
     this.notify();
-  }
-
-  getLastResult(): SentInviteResult | null {
-    return this._lastResult;
-  }
-
-  /**
-   * Record a successfully sent invite
-   */
-  recordSentInvite(targetPuuid: string): void {
-    this.sentInvites.set(targetPuuid, Date.now());
-    // Only clear pendingTarget if it actually corresponds to this result —
-    // otherwise a late-arriving result for an older invite could wipe a
-    // newly-pending target the user just set.
-    if (this._pendingTarget === targetPuuid) {
-      this._pendingTarget = null;
-    }
-    const result: SentInviteResult = {
-      targetPuuid,
-      success: true,
-      timestamp: Date.now(),
-    };
-    this._lastResult = result;
-    this.notify();
-    this.scheduleClear(result);
-  }
-
-  /**
-   * Record a failed invite attempt
-   */
-  recordFailedInvite(targetPuuid: string | null, reason: InviteFailureReason): void {
-    const target = targetPuuid || this._pendingTarget;
-    if (this._pendingTarget === target) {
-      this._pendingTarget = null;
-    }
-
-    if (target) {
-      const result: SentInviteResult = {
-        targetPuuid: target,
-        success: false,
-        error: reason,
-        timestamp: Date.now(),
-      };
-      this._lastResult = result;
-      this.notify();
-      this.scheduleClear(result);
-    }
-  }
-
-  /**
-   * Check if we can invite a specific friend (not rate limited)
-   */
-  canInvite(targetPuuid: string): boolean {
-    const lastSent = this.sentInvites.get(targetPuuid);
-    if (!lastSent) return true;
-    return Date.now() - lastSent >= RATE_LIMIT_MS;
-  }
-
-  /**
-   * Returns true if any friend is currently rate-limited. Used by UI hooks
-   * to decide whether a countdown timer needs to run.
-   */
-  hasActiveRateLimit(): boolean {
-    const now = Date.now();
-    for (const ts of this.sentInvites.values()) {
-      if (now - ts < RATE_LIMIT_MS) return true;
-    }
-    return false;
-  }
-
-  /**
-   * Get seconds remaining until we can invite again
-   */
-  getTimeUntilCanInvite(targetPuuid: string): number {
-    const lastSent = this.sentInvites.get(targetPuuid);
-    if (!lastSent) return 0;
-    const remaining = RATE_LIMIT_MS - (Date.now() - lastSent);
-    return Math.max(0, Math.ceil(remaining / 1000));
-  }
-
-  /**
-   * Check if an invite is currently pending for a target
-   */
-  isPending(targetPuuid: string): boolean {
-    return this._pendingTarget === targetPuuid;
   }
 }
 

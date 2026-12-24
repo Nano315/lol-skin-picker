@@ -16,8 +16,6 @@ function setup(extra?: React.ReactNode, roll: RollState = "applied") {
       <a href="#/">Solo</a>
       {extra}
       <RerollActions
-        phase="ChampSelect"
-        status="connected"
         selection={{
           championId: 103,
           championAlias: "Ahri",

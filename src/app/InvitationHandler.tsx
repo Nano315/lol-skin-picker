@@ -1,89 +1,59 @@
 // src/app/InvitationHandler.tsx
-import { useCallback, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-import { InvitationModal } from "@/components/social/InvitationModal";
-import { useInvitationQueue } from "@/features/hooks/useInvitationQueue";
-import { roomsClient } from "@/features/roomsClient";
-import { useSummonerName } from "@/features/hooks/useSummonerName";
-import { useConnection } from "@/features/hooks/useConnection";
-import { useToast } from "@/features/hooks/useToast";
-import type { AppError } from "@/features/types";
-import { errorText } from "@/features/utils/errorMessages";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { InvitationCard } from "@/components/social/InvitationCard";
+import { useGameflow } from "@/features/hooks/useGameflow";
+import { useReceivedInvites } from "@/features/hooks/useInvitations";
+
+/** Ensuite, la pastille de l'onglet Premade suffit. */
+const FLOAT_MS = 30_000;
 
 /**
- * Global handler for room invitations.
- * Displays the InvitationModal when invitations are received.
+ * Derniere invitation recue, posee sous l'en-tete sans rien bloquer. Jamais
+ * pendant la selection des champions, ni sur la page Premade, qui les liste.
  */
 export function InvitationHandler() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { showToast } = useToast();
-  const { status } = useConnection();
-  const summonerName = useSummonerName(status);
-  const {
-    currentInvitation,
-    removeInvitation,
-    timeRemaining,
-  } = useInvitationQueue();
+  const invitations = useReceivedInvites();
+  const onPremade = useLocation().pathname === "/premade";
+  const inChampSelect = useGameflow() === "ChampSelect";
+  const reduced = useReducedMotion();
+  /** Heure de reception de la derniere invitation deja montree assez longtemps. */
+  const [shownUntil, setShownUntil] = useState(0);
 
-  const [isJoining, setIsJoining] = useState(false);
+  const invitation = invitations[invitations.length - 1];
+  const receivedAt = invitation?.receivedAt ?? 0;
+  const isNew = receivedAt > shownUntil;
 
-  const handleAccept = useCallback(async () => {
-    if (!currentInvitation || !summonerName || isJoining) return;
-
-    setIsJoining(true);
-
-    try {
-      // Leave current room if already in one
-      if (roomsClient.isJoined()) {
-        roomsClient.leaveRoom();
-      }
-
-      // Join the new room
-      await roomsClient.joinRoom(currentInvitation.roomCode, summonerName);
-      roomsClient.connect();
-
-      // Remove from queue
-      removeInvitation(currentInvitation.fromPuuid);
-
-      if (location.pathname !== "/premade") {
-        navigate("/premade");
-      }
-
-      showToast({
-        type: "success",
-        message: `You joined ${currentInvitation.fromName}'s room`,
-        duration: 3000,
-      });
-    } catch (e) {
-      const error = e as AppError;
-      // Room fermee depuis l'invitation : le joueur n'a tape aucun code.
-      const code = error.code === "ROOM_NOT_FOUND" ? "ROOM_CLOSED" : error.code;
-      showToast({ type: "error", message: errorText({ ...error, code }) });
-      // Remove invitation even on error
-      removeInvitation(currentInvitation.fromPuuid);
-    } finally {
-      setIsJoining(false);
-    }
-  }, [currentInvitation, summonerName, isJoining, removeInvitation, navigate, location.pathname, showToast]);
-
-  const handleDismiss = useCallback(() => {
-    if (currentInvitation) {
-      removeInvitation(currentInvitation.fromPuuid);
-    }
-  }, [currentInvitation, removeInvitation]);
-
-  // Don't show modal if no invitation or no summonerName
-  if (!currentInvitation || !summonerName) {
-    return null;
-  }
+  useEffect(() => {
+    if (!isNew || inChampSelect) return;
+    const timer = setTimeout(
+      () => setShownUntil(receivedAt),
+      onPremade ? 0 : FLOAT_MS
+    );
+    return () => clearTimeout(timer);
+  }, [isNew, receivedAt, inChampSelect, onPremade]);
 
   return (
-    <InvitationModal
-      invitation={currentInvitation}
-      onAccept={handleAccept}
-      onDismiss={handleDismiss}
-      timeRemaining={timeRemaining}
-    />
+    // Toujours la, meme vide : un lecteur d'ecran n'annonce que ce qui arrive
+    // dans une zone deja presente.
+    <div
+      aria-live="polite"
+      className="fixed right-[max(1rem,calc((100vw-1200px)/2))] top-28 z-30 w-80"
+    >
+      <AnimatePresence>
+        {invitation && isNew && !inChampSelect && !onPremade && (
+          <motion.div
+            key={receivedAt}
+            initial={reduced ? false : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.15 } }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <InvitationCard invitation={invitation} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

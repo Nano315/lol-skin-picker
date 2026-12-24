@@ -15,8 +15,6 @@
 @import "./settings.css";
 @import "./footer.css";
 
-@import "./rooms.css";
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
