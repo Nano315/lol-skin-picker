@@ -7,6 +7,8 @@ import { roomsClient } from "@/features/roomsClient";
 import { useSummonerName } from "@/features/hooks/useSummonerName";
 import { useConnection } from "@/features/hooks/useConnection";
 import { useToast } from "@/features/hooks/useToast";
+import type { AppError } from "@/features/types";
+import { errorText } from "@/features/utils/errorMessages";
 
 /**
  * Global handler for room invitations.
@@ -53,13 +55,11 @@ export function InvitationHandler() {
         message: `You joined ${currentInvitation.fromName}'s room`,
         duration: 3000,
       });
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "Failed to join the room";
-      showToast({
-        type: "error",
-        message: errorMessage,
-        duration: 4000,
-      });
+    } catch (e) {
+      const error = e as AppError;
+      // Room fermee depuis l'invitation : le joueur n'a tape aucun code.
+      const code = error.code === "ROOM_NOT_FOUND" ? "ROOM_CLOSED" : error.code;
+      showToast({ type: "error", message: errorText({ ...error, code }) });
       // Remove invitation even on error
       removeInvitation(currentInvitation.fromPuuid);
     } finally {

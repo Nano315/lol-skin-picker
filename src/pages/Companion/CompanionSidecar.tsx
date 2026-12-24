@@ -21,6 +21,7 @@ import { useConnection } from "@/features/hooks/useConnection";
 import { useGameflow } from "@/features/hooks/useGameflow";
 import { useOwnedSkins } from "@/features/hooks/useOwnedSkins";
 import { useSelection } from "@/features/hooks/useSelection";
+import type { Selection } from "@/features/types";
 import { useMatchLock } from "@/features/matchLock/useMatchLock";
 import {
   useRerollAction,
@@ -188,7 +189,10 @@ function PreviewCard({
   chromaLabel,
   reduced,
 }: {
-  selection: { championId: number; championAlias: string; skinId: number };
+  selection: Pick<
+    Selection,
+    "championId" | "championAlias" | "championName" | "skinId"
+  >;
   championLocked: boolean;
   hasChampion: boolean;
   skinName?: string;
@@ -257,7 +261,7 @@ function PreviewCard({
               <p className="m-0 text-[12.5px] font-semibold text-white/80">
                 {hasChampion ? "Lock in your pick" : "Waiting for your pick"}
               </p>
-              <p className="m-0 mt-1.5 text-[11px] leading-relaxed text-white/35">
+              <p className="m-0 mt-1.5 text-[11px] leading-relaxed text-white/55">
                 {hasChampion
                   ? "Rerolls unlock once your champion is locked."
                   : "Your skin shows up here as soon as you lock in."}
@@ -276,7 +280,7 @@ function PreviewCard({
             {skinName ?? "Loading…"}
           </p>
           <p className="m-0 mt-1 truncate text-[11px] text-white/60">
-            {selection.championAlias} · {chromaLabel}
+            {selection.championName} · {chromaLabel}
           </p>
         </div>
       )}
@@ -298,7 +302,7 @@ function TeamStrip({ room }: { room: CompanionRoomState }) {
   return (
     <div className="mt-3 shrink-0 border-y border-white/[0.06] bg-white/[0.012]">
       <div className="flex items-center gap-2 px-3 pb-1 pt-2">
-        <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+        <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/55">
           Team
         </span>
         {room.synergyColor && (
@@ -319,27 +323,29 @@ function TeamStrip({ room }: { room: CompanionRoomState }) {
         {room.members.map((m) => (
           <li
             key={m.id}
-            className={cn(
-              "flex items-center gap-2.5 px-3 py-[3px]",
-              !m.ready && "opacity-45"
-            )}
+            className="flex items-center gap-2.5 px-3 py-[3px]"
           >
             <span
               className={cn(
                 "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold uppercase",
                 m.ready
                   ? "border-emerald-400/60 bg-emerald-500/10 text-emerald-100"
-                  : "border-white/12 bg-white/[0.04] text-white/50"
+                  : "border-white/15 bg-white/[0.04] text-white/55"
               )}
               aria-hidden
             >
               {m.name.slice(0, 1)}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-white/85">
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate text-[11.5px] font-semibold",
+                m.ready ? "text-white/85" : "text-white/55"
+              )}
+            >
               {m.name}
             </span>
             {m.isSelf && (
-              <span className="shrink-0 rounded-full border border-accent/35 bg-accent/15 px-1.5 py-px text-[8.5px] font-extrabold tracking-[0.1em] text-accent">
+              <span className="shrink-0 rounded-full border border-accent/35 bg-accent/15 px-1.5 py-px text-[8.5px] font-extrabold tracking-[0.1em] text-accent-light">
                 YOU
               </span>
             )}
@@ -408,7 +414,7 @@ function Actions({
         aria-label="Reroll skin and chroma"
         className={cn(
           "flex h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl",
-          "border border-white/20 bg-gradient-to-b from-accent-strong to-accent",
+          "border border-white/20 bg-accent-cta",
           "text-[15px] font-extrabold tracking-[-0.01em] text-white shadow-accent-glow",
           "transition-shadow duration-200",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80",
@@ -423,7 +429,7 @@ function Actions({
         />
         Reroll
         {hotkeys.both && (
-          <span className="rounded-full border border-white/25 bg-white/20 px-2 py-0.5 text-[9.5px] font-bold text-white/95">
+          <span className="rounded-full border border-white/25 bg-black/20 px-2 py-0.5 text-[9.5px] font-bold text-white/95">
             {hotkeys.both}
           </span>
         )}
@@ -487,7 +493,7 @@ function SecondaryAction({
       <span className={cn(spinning && "animate-spin")}>{icon}</span>
       {label}
       {shortcut && (
-        <span className="rounded border border-white/10 bg-white/[0.06] px-1 py-px text-[9px] font-bold text-white/50">
+        <span className="rounded border border-white/10 bg-white/[0.06] px-1 py-px text-[9px] font-bold text-white/60">
           {shortcut}
         </span>
       )}
@@ -508,21 +514,19 @@ function Footer({
 }) {
   return (
     <div className="flex shrink-0 items-center gap-2 border-t border-white/[0.06] bg-white/[0.012] px-3 py-2">
-      <span className="truncate text-[10.5px] text-white/45">
-        {phase === "ChampSelect" ? "Champ Select" : phase}
+      <span className="truncate text-[10.5px] text-white/55">
+        {phase === "ChampSelect" && "Champion select"}
       </span>
       <button
         type="button"
         onClick={onToggleLock}
-        aria-pressed={matchLocked}
-        aria-label="Lock skin this match"
-        title="Lock skin this match"
+        title="Rerolls and the team theme won't change it this game"
         className={cn(
           "ml-auto flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1",
           "text-[10.5px] font-semibold transition-colors duration-150",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/80",
           matchLocked
-            ? "border-accent/45 bg-accent/20 text-accent"
+            ? "border-accent/45 bg-accent/20 text-accent-light"
             : "border-white/10 bg-white/[0.04] text-white/55 hover:border-white/20 hover:text-white"
         )}
       >
@@ -531,7 +535,7 @@ function Footer({
         ) : (
           <Unlock className="h-3 w-3" aria-hidden />
         )}
-        {matchLocked ? "Locked" : "Unlocked"}
+        {matchLocked ? "Unlock" : "Keep this skin"}
       </button>
     </div>
   );

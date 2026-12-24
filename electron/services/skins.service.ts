@@ -1,7 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { EventEmitter } from "node:events";
 import type { LockCreds } from "./lcuWatcher";
-import { ensureAliasMap, getChampionAlias } from "../utils/communityDragon";
+import {
+  ensureAliasMap,
+  getChampionAlias,
+  getChampionName,
+} from "../utils/communityDragon";
 import { lcuFetch } from "../utils/lcuFetch";
 import { logger } from "../logger";
 import { RandomSelector } from "../utils/RandomSelector";
@@ -358,6 +362,7 @@ export class SkinsService extends EventEmitter {
     return {
       championId: this.currentChampion,
       championAlias: getChampionAlias(this.currentChampion),
+      championName: getChampionName(this.currentChampion),
       skinId: this.selectedSkinId,
       chromaId: this.selectedChromaId,
       locked: this.championLocked,
@@ -1065,6 +1070,7 @@ export class SkinsService extends EventEmitter {
     fn: (s: {
       championId: number;
       championAlias: string;
+      championName: string;
       skinId: number;
       chromaId: number;
       locked: boolean;
@@ -1084,6 +1090,7 @@ export class SkinsService extends EventEmitter {
     s: {
       championId: number;
       championAlias: string;
+      championName: string;
       skinId: number;
       chromaId: number;
       locked: boolean;

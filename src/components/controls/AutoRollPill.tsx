@@ -51,7 +51,7 @@ export default function AutoRollPill() {
         "self-start -mt-1 inline-flex min-w-[7.5rem] items-center justify-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-200",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
         active
-          ? "bg-accent/15 text-accent ring-1 ring-accent/40 hover:bg-accent/20"
+          ? "bg-accent/15 text-accent-light ring-1 ring-accent/40 hover:bg-accent/20"
           : "bg-white/[0.04] text-ink/70 ring-1 ring-white/10 hover:bg-white/[0.07] hover:text-white"
       )}
     >

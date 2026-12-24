@@ -1,22 +1,19 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { roomsClient, type RoomState } from "../roomsClient";
 import type { AppError } from "../types";
+import { useSocketConnectionStatus } from "./useSocketConnectionStatus";
 
-// Error codes that are fatal and require leaving the room
-const FATAL_ERROR_CODES = ["ROOM_NOT_FOUND", "MEMBER_NOT_FOUND", "KICKED"];
-
-// Error codes that can be retried
-const RETRYABLE_ERROR_CODES = ["NETWORK_ERROR", "INTERNAL_ERROR"];
+// Les autres refus (mauvais code, room pleine...) se repeteraient a l'identique.
+const RETRYABLE_ERROR_CODES = ["SERVER_UNREACHABLE", "INTERNAL_ERROR"];
 
 export function useRooms() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [joined, setJoined] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isRetrying, setIsRetrying] = useState(false);
+  const [pending, setPending] = useState<"create" | "join" | null>(null);
 
-  // Store last action for retry
-  const lastActionRef = useRef<{ type: "create" | "join"; args: string[] } | null>(null);
+  // Derniere demande, pour le bouton "Retry"
+  const lastRequestRef = useRef<() => void>(() => {});
 
   // Subscribe to room updates & errors
   useEffect(() => {
@@ -26,13 +23,8 @@ export function useRooms() {
       if (nextRoom) setError(null); // Clear error on successful update
     };
 
-    const onErrorUpdate = (newError: AppError) => {
-      setError(newError);
-      setIsLoading(false); // Stop loading on error
-    };
-
     const unsubscribeRoom = roomsClient.subscribe(onRoomUpdate);
-    const unsubscribeError = roomsClient.onError(onErrorUpdate);
+    const unsubscribeError = roomsClient.onError(setError);
 
     if (roomsClient.isJoined()) {
       roomsClient.connect();
@@ -59,78 +51,57 @@ export function useRooms() {
     return unsubscribe;
   }, []);
 
-  // Actions
-  const create = useCallback(async (name: string): Promise<RoomState | null> => {
-    setIsLoading(true);
-    setError(null);
-    lastActionRef.current = { type: "create", args: [name] };
-    try {
-      const { room: newRoom } = await roomsClient.createRoom(name);
-      roomsClient.connect();
-      lastActionRef.current = null; // Clear on success
-      return newRoom;
-    } catch (e) {
-      // Error is already handled by the onError listener & toast callback
-      // We just need to stop the loading state and return null to the caller
-      return null;
-    } finally {
-      setIsLoading(false);
+  // Le serveur repond de nouveau : ce message n'est plus vrai.
+  const serverStatus = useSocketConnectionStatus();
+  useEffect(() => {
+    if (serverStatus === "connected") {
+      setError((e) => (e?.code === "SERVER_UNREACHABLE" ? null : e));
     }
-  }, []);
+  }, [serverStatus]);
 
-  const join = useCallback(async (code: string, name: string) => {
-    setIsLoading(true);
-    setError(null);
-    lastActionRef.current = { type: "join", args: [code, name] };
-    try {
-      await roomsClient.joinRoom(code, name);
-      roomsClient.connect();
-      lastActionRef.current = null; // Clear on success
-    } catch (e) {
-       // Error is already handled by the onError listener & toast callback
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  // Actions
+  const enter = useCallback(
+    async (
+      kind: "create" | "join",
+      request: () => Promise<{ room: RoomState }>
+    ): Promise<RoomState | null> => {
+      lastRequestRef.current = () => void enter(kind, request);
+      setPending(kind);
+      setError(null);
+      try {
+        const { room: newRoom } = await request();
+        roomsClient.connect();
+        return newRoom;
+      } catch (e) {
+        setError(e as AppError);
+        return null;
+      } finally {
+        setPending(null);
+      }
+    },
+    []
+  );
+
+  const create = useCallback(
+    (name: string) => enter("create", () => roomsClient.createRoom(name)),
+    [enter]
+  );
+
+  const join = useCallback(
+    (code: string, name: string) =>
+      enter("join", () => roomsClient.joinRoom(code, name)),
+    [enter]
+  );
 
   const leave = useCallback(() => {
     roomsClient.leaveRoom();
     setJoined(false);
     setRoom(null);
     setError(null);
-    lastActionRef.current = null;
   }, []);
 
-  // Retry last failed action
-  const retry = useCallback(async () => {
-    const lastAction = lastActionRef.current;
-    if (!lastAction) return;
-
-    setIsRetrying(true);
-    setError(null);
-
-    try {
-      if (lastAction.type === "create") {
-        await roomsClient.createRoom(lastAction.args[0]);
-        roomsClient.connect();
-        lastActionRef.current = null;
-      } else if (lastAction.type === "join") {
-        await roomsClient.joinRoom(lastAction.args[0], lastAction.args[1]);
-        roomsClient.connect();
-        lastActionRef.current = null;
-      }
-    } catch (e) {
-      // Error handled by listener
-    } finally {
-      setIsRetrying(false);
-    }
-  }, []);
-
-  // Check if current error is retryable
-  const canRetry = error ? RETRYABLE_ERROR_CODES.includes(error.code) && lastActionRef.current !== null : false;
-
-  // Check if current error is fatal (requires going back home)
-  const isFatalError = error ? FATAL_ERROR_CODES.includes(error.code) : false;
+  const canRetry = !!error && RETRYABLE_ERROR_CODES.includes(error.code);
+  const retry = useCallback(() => lastRequestRef.current(), []);
 
   // Clear all pending suggestions
   const clearSuggestions = useCallback(() => {
@@ -141,10 +112,8 @@ export function useRooms() {
     room,
     joined,
     error,
-    isLoading,
-    isRetrying,
+    pending,
     canRetry,
-    isFatalError,
     create,
     join,
     leave,

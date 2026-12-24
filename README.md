@@ -31,17 +31,17 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 ### Solo queue
 
 - **Auto-roll on lock-in** — the moment you lock a champion, Skin Picker picks a random skin and chroma from what you own and applies it via the LCU.
-- **Auto-roll ward skins** *(new, opt-in)* — when enabled in *Settings → Match & Reroll*, a random ward skin from your inventory is silently applied each time you lock a champion (never the one you already have equipped, no UI noise). Respects the Match Lock.
+- **Auto-roll ward skins** *(new, opt-in)* — when enabled in *Settings → Match & Reroll*, a random ward skin from your inventory is silently applied each time you lock a champion (never the one you already have equipped, no UI noise). Respects *Keep this skin*.
 - **Manual re-roll** — dedicated *Reroll Skin* and *Reroll Chroma* buttons, usable at any point in champ select.
 - **History-aware picks** — each champion keeps a rolling window of recent rolls (configurable, default 5) so the same skin doesn't come back two games in a row.
 - **Library** — browse every owned champion (mastery / A–Z / skin-count sort, fuzzy search), drill down to per-skin and per-chroma include/exclude. Excluded entries never come up in random rolls; restrict a champion to a single skin and the random will lock onto it. Persists across sessions.
-- **Match Lock** *(new)* — a floating widget (bottom-left or bottom-right, configurable in *Settings → Quick Controls*) that holds your skin for a single game. While active: no auto-roll, no re-roll, and the owner of any premade you join cannot override your skin. Auto-resets at the end of each played game (a champ-select dodge does **not** disarm it).
+- **Keep this skin** *(new)* — a floating widget (bottom-left or bottom-right, configurable in *Settings → Quick Controls*) that holds your skin for a single game. While active: no auto-roll, no re-roll, and the owner of any premade you join cannot override your skin. Auto-resets at the end of each played game (a champ-select dodge does **not** disarm it).
 - **Dynamic theming** — borders, glows and ambient animations adapt to the dominant color of whatever chroma is currently equipped.
 - **Animated mascots layer** — Meeps, Poros and Lulu floating in parallax behind the UI.
 
 ### Premade rooms (real-time)
 
-- **Join a room with a six-character code** (e.g. `ABC123`), or send a direct invitation to an online friend.
+- **Join a room with its eight-character code** (e.g. `JK6PR6W3`) or by pasting the whole invite message, or send a direct invitation to an online friend.
 - **Live team dashboard** — every teammate's current pick updates in real time as they change it.
 - **Shared themes** — a chroma color, or a Skin Line (e.g. everyone Star Guardian, everyone PROJECT; chromas reset to base for visual consistency).
 - **Auto-Apply** — once every member has locked a champion, the app applies one of the themes the most teammates can wear, Skin Lines first on a tie. Teammates who own no skin for their champion don't hold the others back, and the owner can *Start without* someone who isn't playing.
@@ -71,9 +71,9 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 The home screen is a responsive Bento-style grid:
 
 1. **Preview card** — full-size splash art of the current skin/chroma with a glow tinted from the chroma's dominant color.
-2. **Details card** — live LCU state: gameflow phase, champion alias, active skin and chroma names.
+2. **Details card** — live LCU state: gameflow phase, champion name, active skin and chroma names.
 3. **Actions card** — context-aware controls. Reroll buttons in solo mode, group synergy controls in a room.
-4. **Rooms tab** — manage the squad, copy the invite code, browse Skin Line synergy cards, step through the Combination Builder.
+4. **Premade tab** — see your team, copy the invite, pick the team theme (a skin line or a color).
 
 ---
 

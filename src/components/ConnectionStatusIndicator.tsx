@@ -1,30 +1,27 @@
 // src/components/ConnectionStatusIndicator.tsx
 import type { AppError } from "@/features/types";
-import { errorMessages } from "@/features/utils/errorMessages";
+import { errorText } from "@/features/utils/errorMessages";
+import { useSocketConnectionStatus } from "@/features/hooks/useSocketConnectionStatus";
 import { Button } from "@/components/ui";
-import { WifiOff, PlugZap, RefreshCw, Loader2 } from "lucide-react";
+import { AlertTriangle, WifiOff, PlugZap, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Props = {
   isConnected: boolean;
   error: AppError | null;
-  isRetrying?: boolean;
+  /** Fourni seulement quand reessayer peut marcher. */
   onRetry?: () => void;
 };
 
 /**
- * Compact connection banner. Two states:
- *   - network error (rose) with optional retry CTA
- *   - LCU disconnected (amber)
- * Rendered inline above the bento grid; returns null when everything is fine.
+ * Le seul bandeau de la page Premade, au-dessus des cartes. Une chose a la
+ * fois, la plus genante d'abord : serveur injoignable, erreur, client LoL ferme.
  */
-export function ConnectionStatusIndicator({
-  isConnected,
-  error,
-  isRetrying,
-  onRetry,
-}: Props) {
-  if (error && error.code === "NETWORK_ERROR") {
+export function ConnectionStatusIndicator({ isConnected, error, onRetry }: Props) {
+  // "connecting" : une tentative a deja echoue, ce n'est pas le demarrage.
+  const serverDown = useSocketConnectionStatus() === "connecting";
+
+  if (serverDown || error) {
     return (
       <div
         className={cn(
@@ -34,23 +31,24 @@ export function ConnectionStatusIndicator({
         )}
         role="alert"
       >
-        <WifiOff className="h-4 w-4 shrink-0" aria-hidden />
-        <span>{errorMessages[error.code] || error.message}</span>
-        {onRetry && (
+        {serverDown ? (
+          <WifiOff className="h-4 w-4 shrink-0" aria-hidden />
+        ) : (
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+        )}
+        <span>
+          {serverDown
+            ? "The rooms server isn't answering. We'll reconnect by ourselves. Solo still works."
+            : errorText(error!)}
+        </span>
+        {!serverDown && onRetry && (
           <Button
             variant="secondary"
             size="sm"
             onClick={onRetry}
-            disabled={isRetrying}
-            icon={
-              isRetrying ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-              ) : (
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-              )
-            }
+            icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden />}
           >
-            {isRetrying ? "Reconnecting..." : "Retry"}
+            Retry
           </Button>
         )}
       </div>
@@ -68,7 +66,7 @@ export function ConnectionStatusIndicator({
         role="status"
       >
         <PlugZap className="h-4 w-4 shrink-0" aria-hidden />
-        <span>Disconnected from League Client. Waiting for connection...</span>
+        <span>League of Legends is closed. Open it to keep playing together.</span>
       </div>
     );
   }

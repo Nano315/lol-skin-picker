@@ -2,8 +2,7 @@
    Rooms page — legacy sheet.
    The page shell, CTA cards, group reroll controls and commander suggestion
    strip have all moved to Tailwind / primitives. What remains here is the
-   styling for RoomMemberCard (consumed by `.room-member-*` class names) and
-   the `pulse` keyframe it references via inline styles.
+   styling for RoomMemberCard (consumed by `.room-member-*` class names).
    ------------------------------------------------------------------------- */
 
 /* ---------- Member card ---------- */
@@ -60,30 +59,19 @@
   filter: grayscale(0.6);
 }
 
+/* Voile noir : le fond de la carte prend la couleur du chroma, parfois blanche. */
 .room-member-name-wrapper {
   text-align: center;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.55);
 }
 
-.room-member-name,
-.room-member-placeholder {
-  text-align: center;
+.room-member-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   letter-spacing: 0.02em;
-}
-
-.room-member-placeholder {
-  color: #94a3b8;
-}
-
-/* Suggestion badge pulse (used by RoomMemberCard inline style) */
-@keyframes pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
-  }
-  50% {
-    transform: scale(1.08);
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
-  }
 }

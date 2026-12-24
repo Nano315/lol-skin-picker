@@ -1,10 +1,11 @@
 // src/components/RoomMemberCard.tsx
-import { Check, Crown, Lock, UserMinus } from "lucide-react";
+import { Crown, Lock, UserMinus, UserPlus } from "lucide-react";
+import { Button } from "@/components/ui";
 import { useChromaColor } from "@/features/hooks/useChromaColor";
 import type { RoomMember } from "@/features/roomsClient";
+import { colorName } from "@/features/utils/colorName";
 import { displayName } from "@/features/utils/displayText";
 import { championArtUrl, skinIndexOf } from "@/features/utils/championArt";
-import { cn } from "@/lib/utils";
 import fallbackSkin from "/fallback-skin.png?url";
 
 type Props = {
@@ -18,6 +19,8 @@ type Props = {
   isOwner?: boolean;
   /** When provided, renders a kick button on hover; called with the member. */
   onKick?: (member: RoomMember) => void;
+  /** Place vide : ouvre l'invitation. */
+  onInvite: () => void;
 };
 
 export function RoomMemberCard({
@@ -28,6 +31,7 @@ export function RoomMemberCard({
   onApplySuggestion,
   isOwner = false,
   onKick,
+  onInvite,
 }: Props) {
   const isOccupied = !!member;
 
@@ -42,8 +46,6 @@ export function RoomMemberCard({
     championId,
     skinId,
     chromaId,
-    championAlias,
-    locked: false,
   });
 
   // Calculate suggestion color if present - use suggested skinId, not member's current skin
@@ -51,8 +53,6 @@ export function RoomMemberCard({
     championId,
     skinId: suggestedSkinId ?? skinId,
     chromaId: suggestedChromaId ?? 0,
-    championAlias,
-    locked: false,
   });
 
   // Gestion d'erreur pour charger l'image par defaut si le calcul d'URL echoue
@@ -90,13 +90,34 @@ export function RoomMemberCard({
         position: 'relative'
       }}
     >
-      <div className="room-member-skin">
+      <div className="room-member-skin relative">
         <img
           src={displayedSkin}
-          alt={isOccupied ? member!.name : "Empty slot"}
+          alt={isOccupied ? member!.name : ""}
           className="room-member-skin-img"
           onError={handleImgError}
         />
+        {/* Suggestion recue par le chef. Posee sur l'image : la carte ne
+            change pas de taille quand elle arrive. */}
+        {!!suggestedChromaId && onApplySuggestion && suggestionColor && (
+          <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-black/75 p-2.5 text-center">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-white">
+              <span
+                aria-hidden
+                className="h-3 w-3 shrink-0 rounded-full ring-1 ring-white/60"
+                style={{ backgroundColor: suggestionColor }}
+              />
+              Suggests {colorName(suggestionColor)}
+            </span>
+            <Button
+              size="sm"
+              onClick={onApplySuggestion}
+              aria-label={`Apply ${member!.name}'s suggestion`}
+            >
+              Apply
+            </Button>
+          </div>
+        )}
       </div>
 
       {isOccupied ? (
@@ -115,15 +136,23 @@ export function RoomMemberCard({
             )}
         </div>
       ) : (
-        <div className="room-member-placeholder">Empty slot</div>
+        // `after:` etend la zone cliquable a toute la carte.
+        <button
+          type="button"
+          onClick={onInvite}
+          className="flex items-center justify-center gap-1.5 py-1.5 text-sm font-semibold text-white/80 transition-colors after:absolute after:inset-0 after:rounded-[20px] hover:text-white focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-accent-strong/90"
+        >
+          <UserPlus className="h-4 w-4 shrink-0" aria-hidden />
+          Invite a friend
+        </button>
       )}
 
       {/* Skin held badge — visible to everyone, neutral wording so it reads as
           a status pill rather than a flag. */}
       {isOccupied && member!.lockedSkin && (
         <span
-          title="Skin held for this match"
-          aria-label="Skin held for this match"
+          title="Keeps this skin"
+          aria-label="Keeps this skin"
           className="absolute left-2 top-2 z-[5] flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white/80 backdrop-blur"
         >
           <Lock className="h-3 w-3" aria-hidden />
@@ -157,30 +186,6 @@ export function RoomMemberCard({
           className="absolute bottom-2 right-2 z-[6] flex h-7 w-7 items-center justify-center rounded-full border border-rose-300/30 bg-rose-500/30 text-rose-100 opacity-0 transition-opacity duration-150 hover:bg-rose-500/55 group-hover/card:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/60"
         >
           <UserMinus className="h-3.5 w-3.5" aria-hidden />
-        </button>
-      )}
-
-      {/* Suggestion badge (owner only) — a pulsing orb the owner taps to push
-          the suggested skin to this member. The orb's fill previews the target
-          color; the check icon makes the "apply" affordance explicit. */}
-      {suggestedChromaId && onApplySuggestion && suggestionColor && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onApplySuggestion();
-          }}
-          aria-label={`Apply suggested skin for ${member!.name}`}
-          title="Apply suggested skin"
-          style={{ backgroundColor: suggestionColor }}
-          className={cn(
-            "absolute -right-2.5 -top-2.5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full",
-            "border-2 border-white text-white [animation:pulse_2s_infinite]",
-            "transition-transform duration-150 hover:scale-110",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
-          )}
-        >
-          <Check className="h-4 w-4 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]" aria-hidden />
         </button>
       )}
     </div>

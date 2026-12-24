@@ -8,12 +8,15 @@
  *   - the key has not yet been marked completed
  *   - the caller's `ready` flag is true (caller decides when context is right
  *     to show the coachmark — e.g. "champion is locked", "in a room", ...)
+ *   - no other coachmark has been shown during this champion select: two
+ *     callouts at once get closed unread
  *
  * Dismissing flips the persistent flag via the existing IPC, so the
  * coachmark never reappears across launches.
  */
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useGameflow } from "@/features/hooks/useGameflow";
 import { useOnboarding } from "./useOnboarding";
 import type { OnboardingKey } from "./onboardingStore";
 
@@ -25,13 +28,25 @@ export type CoachmarkKey = Exclude<
   "welcomeCompleted" | "consentRecorded"
 >;
 
+/**
+ * The coachmark of the current champion select, kept once dismissed so that the
+ * next one waits for the next game. First ready wins; on a tie, effects run in
+ * tree order: the page's own hint, then the floating lock's.
+ */
+let current: CoachmarkKey | null = null;
+
 export function useCoachmark(key: CoachmarkKey, ready: boolean) {
   const { state, hydrated, markCompleted } = useOnboarding();
+  const inChampSelect = useGameflow() === "ChampSelect";
+  const wanted =
+    inChampSelect && hydrated && state.welcomeCompleted && !state[key] && ready;
+  const [visible, setVisible] = useState(false);
 
-  const visible = useMemo(
-    () => hydrated && state.welcomeCompleted && !state[key] && ready,
-    [hydrated, state, key, ready]
-  );
+  useEffect(() => {
+    if (!inChampSelect) current = null;
+    else if (wanted) current ??= key;
+    setVisible(wanted && current === key);
+  }, [inChampSelect, wanted, key]);
 
   const dismiss = useCallback(async () => {
     await markCompleted(key);

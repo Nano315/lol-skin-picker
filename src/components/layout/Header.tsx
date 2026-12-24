@@ -1,4 +1,8 @@
-import type { ComponentType, SVGProps } from "react";
+import {
+  useSyncExternalStore,
+  type ComponentType,
+  type SVGProps,
+} from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { Library, Settings as SettingsIcon, User, Users } from "lucide-react";
@@ -6,6 +10,7 @@ import fallbackIcon from "/fallback-icon.png?url";
 import appIcon from "/icon.ico?url";
 import { useInvitationBadgeCount } from "@/features/hooks/useInvitationQueue";
 import { SocketConnectionIndicator } from "@/components/common/SocketConnectionIndicator";
+import { roomsClient } from "@/features/roomsClient";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
@@ -34,7 +39,12 @@ export default function Header({
   const location = useLocation();
   const invitationCount = useInvitationBadgeCount();
   const reduced = useReducedMotion();
-  const showBadge = invitationCount > 0 && location.pathname !== "/premade";
+  const onPremade = location.pathname === "/premade";
+  const showBadge = invitationCount > 0 && !onPremade;
+  const roomSize = useSyncExternalStore(
+    (onChange) => roomsClient.subscribe(onChange),
+    () => roomsClient.getCurrentRoom()?.members.length ?? 0
+  );
   // Per-page sr-only document heading so each route has a single H1 that names
   // it, giving screen-reader heading navigation a top-level anchor.
   const activePageLabel =
@@ -109,10 +119,18 @@ export default function Header({
                     )}
                     <span className="relative z-10 inline-flex items-center gap-1.5">
                       <Icon className="h-3.5 w-3.5" aria-hidden />
-                      {item.label}
+                      <span>
+                        {item.label}
+                        {item.to === "/premade" && roomSize > 0 && (
+                          <>
+                            {` · ${roomSize}`}
+                            <span className="sr-only"> in your room</span>
+                          </>
+                        )}
+                      </span>
                     </span>
                     {item.withBadge && showBadge && (
-                      <span className="absolute -right-1 -top-1 z-20 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-bg animate-pulse-slow">
+                      <span className="absolute -right-1 -top-1 z-20 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-bg">
                         {invitationCount}
                       </span>
                     )}
@@ -126,7 +144,8 @@ export default function Header({
 
       {/* Right: connection + avatar */}
       <div className="flex items-center gap-3">
-        {status === "connected" && <SocketConnectionIndicator />}
+        {/* La page Premade l'ecrit deja en toutes lettres. */}
+        {status === "connected" && !onPremade && <SocketConnectionIndicator />}
         <div className="hidden items-center gap-2 rounded-full border border-white/[0.06] bg-white/[0.03] px-3 py-1.5 text-xs text-ink/80 sm:flex">
           <span
             className={cn(

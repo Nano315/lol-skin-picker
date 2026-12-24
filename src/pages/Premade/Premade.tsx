@@ -1,7 +1,6 @@
 import { useSelection } from "@/features/hooks/useSelection";
 import { useRooms } from "@/features/hooks/useRooms";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
 import Header from "@/components/layout/Header";
 import { useConnection } from "@/features/hooks/useConnection";
 import { useGameflow } from "@/features/hooks/useGameflow";
@@ -15,6 +14,8 @@ import { roomsClient } from "@/features/roomsClient";
 import { useOwnedSkins } from "@/features/hooks/useOwnedSkins";
 import { computeChromaColor } from "@/features/chromaColor";
 import { useOwnedOptions } from "@/features/premade/useOwnedOptions";
+import { findRoomCode, inviteText } from "@/features/premade/invite";
+import { displayName } from "@/features/utils/displayText";
 import { findMemberBySummonerName } from "@/features/utils/summonerUtils";
 import { ConnectionStatusIndicator } from "@/components/ConnectionStatusIndicator";
 import {
@@ -25,32 +26,36 @@ import {
   GradientText,
   Button,
   CardHeader,
+  Modal,
 } from "@/components/ui";
 import { SkinLineageSelector } from "@/components/rooms/SkinLineageSelector";
 import { ChromaSelector } from "@/components/rooms/ChromaSelector";
-import { KickConfirmModal } from "@/components/rooms/KickConfirmModal";
 import { Coachmark } from "@/components/coachmark/Coachmark";
 import { useCoachmark } from "@/features/onboarding/useCoachmark";
 import { useToast } from "@/features/hooks/useToast";
 import { trackSkinergy } from "@/features/analytics/tracker";
 import { useOnlineFriends } from "@/features/hooks/useOnlineFriends";
 import { OnlineFriendsList } from "@/components/social/OnlineFriendsList";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import {
   Copy,
-  Check,
   LogOut,
   Plus,
   KeyRound,
-  AlertTriangle,
-  RefreshCw,
+  UserMinus,
+  UserPlus,
   WifiOff,
 } from "lucide-react";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { cn } from "@/lib/utils";
 
+/** Fenetre ouverte par-dessus la room : une seule a la fois. */
+type RoomDialog =
+  | { kind: "invite" }
+  | { kind: "leave" }
+  | { kind: "kick"; member: RoomMember };
+
 export function PremadePage() {
-  const navigate = useNavigate();
   const { showToast } = useToast();
   const { status, iconId } = useConnection();
   const phase = useGameflow();
@@ -60,10 +65,8 @@ export function PremadePage() {
     room,
     joined,
     error,
-    isLoading,
-    isRetrying,
+    pending,
     canRetry,
-    isFatalError,
     create,
     join,
     leave,
@@ -73,32 +76,14 @@ export function PremadePage() {
     clearSuggestions,
   } = useRooms();
   const [code, setCode] = useState("");
-  // Pending kick target: when set, the confirmation modal is open. Cleared on
-  // cancel or after the kick socket call fires. Tracks the full RoomMember so
-  // the modal can show the name even if the underlying member is removed
-  // mid-render.
-  const [pendingKick, setPendingKick] = useState<RoomMember | null>(null);
+  const [dialog, setDialog] = useState<RoomDialog | null>(null);
+  const closeDialog = () => setDialog(null);
 
-  // Handle fatal errors - redirect to home
+  // Sorti de la room pendant qu'une fenetre etait ouverte : elle ne doit pas
+  // reapparaitre dans la suivante.
   useEffect(() => {
-    if (isFatalError && joined) {
-      const message =
-        error?.code === "KICKED"
-          ? "You were removed from the room. Redirecting to home..."
-          : "Room closed. Redirecting to home...";
-      showToast({
-        type: "error",
-        message,
-        duration: 3000,
-      });
-      leave();
-      // Small delay to show toast before redirecting
-      const timeout = setTimeout(() => {
-        navigate("/");
-      }, 1500);
-      return () => clearTimeout(timeout);
-    }
-  }, [isFatalError, error?.code, joined, leave, navigate, showToast]);
+    if (!joined) setDialog(null);
+  }, [joined]);
 
   // Calcule par OwnedOptionsConnector (monte dans AppShell) : le calcul doit
   // survivre a la navigation, la page ne fait que le lire.
@@ -185,19 +170,17 @@ export function PremadePage() {
     if (!summonerName || !canUseRooms) return null;
     if (ensureRoomInFlight.current) return ensureRoomInFlight.current;
 
-    const pending = (async () => {
+    const creation = (async () => {
       const newRoom = await create(summonerName);
       return newRoom?.code ?? null;
     })();
-    ensureRoomInFlight.current = pending;
+    ensureRoomInFlight.current = creation;
     try {
-      return await pending;
+      return await creation;
     } finally {
       ensureRoomInFlight.current = null;
     }
   }, [summonerName, canUseRooms, create]);
-
-  const [copied, setCopied] = useState(false);
 
   // --- Construction des 5 slots logiques (1..5) + ordre visuel 4-2-1-3-5 ---
   const orderedSlots = useMemo<
@@ -337,33 +320,34 @@ export function PremadePage() {
       .sort((a, b) => b.members.length - a.members.length);
   }, [room?.synergy?.colors, room?.members, activeSkinLineId]);
 
-  const handleCopyCode = () => {
-    if (!room?.code) return;
-
-    const text = room.code;
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).catch(() => {
-        /* ignore */
+  const copyInvite = async () => {
+    const roomCode = await ensureRoom();
+    if (!roomCode) return; // creation refusee : le bandeau dit pourquoi
+    try {
+      await navigator.clipboard.writeText(inviteText(roomCode));
+      showToast({
+        type: "success",
+        message: "Invite copied. Paste it to your friend.",
       });
-    } else {
-      const textarea = document.createElement("textarea");
-      textarea.value = text;
-      textarea.style.position = "fixed";
-      textarea.style.left = "-9999px";
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand("copy");
-      } catch {
-        /* ignore */
-      }
-      document.body.removeChild(textarea);
+    } catch {
+      showToast({
+        type: "error",
+        message: `Couldn't copy. Send your friend this code: ${roomCode}`,
+        duration: 10_000,
+      });
     }
-
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
   };
+  const copyInviteButton = (
+    <Button
+      variant="secondary"
+      size="sm"
+      onClick={copyInvite}
+      disabled={!!pending}
+      icon={<Copy className="h-3.5 w-3.5" aria-hidden />}
+    >
+      Copy invite
+    </Button>
+  );
 
   // Track skinergy matches
   const prevSynergyCountRef = useRef(0);
@@ -411,7 +395,7 @@ export function PremadePage() {
                     friends
                   </>
                 }
-                description="Rooms need your summoner identity from the client to sync skins across the team. Open League and you'll be able to create or join one."
+                description="Rooms need your summoner name from the client. Open League, then create a room or join one."
                 status={{
                   label: !isConnected
                     ? "Client not detected"
@@ -433,37 +417,9 @@ export function PremadePage() {
             <ConnectionStatusIndicator
               error={error}
               isConnected={isConnected}
-              isRetrying={isRetrying}
               onRetry={canRetry ? retry : undefined}
             />
             <div className="grid grid-cols-12 gap-6">
-              {error && error.code !== "NETWORK_ERROR" && (
-                <Reveal delay={0} className="col-span-12">
-                  <GlassCard
-                    hover={false}
-                    className="flex flex-col items-center gap-3 border-rose-400/30 bg-rose-500/[0.04] text-center"
-                  >
-                    <div className="inline-flex items-center gap-2 text-rose-200">
-                      <AlertTriangle className="h-4 w-4" aria-hidden />
-                      <span className="text-sm font-medium">
-                        {error.message}
-                      </span>
-                    </div>
-                    {canRetry && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={retry}
-                        loading={isRetrying}
-                        icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden />}
-                      >
-                        {isRetrying ? "Retrying..." : "Retry"}
-                      </Button>
-                    )}
-                  </GlassCard>
-                </Reveal>
-              )}
-
               {/* ---------- Create Room ---------- */}
               <Reveal delay={0} className="col-span-12 md:col-span-6">
                 <GlassCard className="flex h-full flex-col gap-4">
@@ -471,12 +427,12 @@ export function PremadePage() {
                     eyebrow="Create"
                     title={
                       <>
-                        Start a <GradientText>new lobby</GradientText>
+                        Start a <GradientText>new room</GradientText>
                       </>
                     }
                   />
                   <p className="m-0 text-sm leading-relaxed text-muted">
-                    Generate a fresh room and invite your group instantly.
+                    Create a room, then invite your friends.
                   </p>
                   <div className="mt-auto">
                     <Button
@@ -484,11 +440,11 @@ export function PremadePage() {
                       size="lg"
                       className="w-full"
                       onClick={() => summonerName && create(summonerName)}
-                      disabled={!canUseRooms || isLoading}
-                      loading={isLoading}
+                      disabled={!!pending}
+                      loading={pending === "create"}
                       icon={<Plus className="h-5 w-5" aria-hidden />}
                     >
-                      {isLoading ? "Creating..." : "Create room"}
+                      {pending === "create" ? "Creating..." : "Create room"}
                     </Button>
                   </div>
                 </GlassCard>
@@ -506,49 +462,67 @@ export function PremadePage() {
                     }
                   />
                   <p className="m-0 text-sm leading-relaxed text-muted">
-                    Enter the shared code to sync up with your teammates.
+                    Paste your friend&apos;s invite, or just the code.
                   </p>
-                  <div className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-stretch">
+                  <form
+                    className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-stretch"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (summonerName) void join(code.trim(), summonerName);
+                    }}
+                  >
                     <input
                       aria-label="Room code"
                       className={cn(
                         "flex-1 rounded-full border border-white/10 bg-black/30 px-5 py-3 text-sm text-white",
-                        "placeholder:text-white/45",
+                        "placeholder:text-white/55",
                         "outline-none transition-colors duration-200",
                         "focus:border-white/30 focus:bg-black/40",
                         "focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
                         "disabled:cursor-not-allowed disabled:opacity-50"
                       )}
-                      placeholder="Room code (e.g. ABC123)"
+                      placeholder="Room code (e.g. H3KSCK8Q)"
                       value={code}
                       onChange={(e) => setCode(e.target.value.toUpperCase())}
-                      disabled={isLoading}
+                      onPaste={(e) => {
+                        const found = findRoomCode(
+                          e.clipboardData.getData("text")
+                        );
+                        if (!found) return;
+                        e.preventDefault();
+                        setCode(found);
+                      }}
+                      disabled={!!pending}
                       maxLength={8}
                     />
                     <Button
+                      type="submit"
                       variant="primary"
                       size="lg"
-                      onClick={() =>
-                        summonerName && join(code.trim(), summonerName)
-                      }
-                      disabled={!canUseRooms || !code.trim() || isLoading}
-                      loading={isLoading}
+                      disabled={!code.trim() || !!pending}
+                      loading={pending === "join"}
                       icon={<KeyRound className="h-4 w-4" aria-hidden />}
                     >
-                      {isLoading ? "Joining..." : "Join room"}
+                      {pending === "join" ? "Joining..." : "Join room"}
                     </Button>
-                  </div>
+                  </form>
                 </GlassCard>
               </Reveal>
 
               {/* ---------- Online Friends ---------- */}
               <Reveal delay={0.16} className="col-span-12">
-                <OnlineFriendsList
-                  friends={onlineFriends}
-                  currentRoomCode={undefined}
-                  ensureRoom={canUseRooms ? ensureRoom : undefined}
-                  isLcuConnected={isConnected}
-                />
+                <GlassCard className="flex flex-col gap-4">
+                  <CardHeader
+                    eyebrow="Invite"
+                    title={`Online friends (${onlineFriends.length})`}
+                    trailing={copyInviteButton}
+                  />
+                  <OnlineFriendsList
+                    friends={onlineFriends}
+                    ensureRoom={ensureRoom}
+                    isLcuConnected={isConnected}
+                  />
+                </GlassCard>
               </Reveal>
             </div>
           </div>
@@ -559,6 +533,8 @@ export function PremadePage() {
 
   /* ===================== VUE "DANS UNE ROOM" ===================== */
 
+  const owner = room?.members.find((m) => m.id === room.ownerId);
+
   return (
     <div className="app">
       <Header status={status} phase={phase} iconId={iconId} />
@@ -567,33 +543,41 @@ export function PremadePage() {
           <ConnectionStatusIndicator
             error={error}
             isConnected={isConnected}
-            isRetrying={isRetrying}
             onRetry={canRetry ? retry : undefined}
           />
           <div className="grid grid-cols-12 gap-6">
-            {/* ---------- Squad Card ---------- */}
+            {/* ---------- Members Card ---------- */}
             <Reveal delay={0} className="col-span-12">
               <GlassCard className="flex flex-col gap-5">
                 <CardHeader
-                  eyebrow={isOwner ? "Command Squad" : "Squad"}
+                  eyebrow={
+                    isOwner
+                      ? "You're the room owner"
+                      : `${displayName(owner?.name)}'s room`
+                  }
                   title={
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span>Lobby</span>
-                      <RoomCodePill
-                        code={room?.code ?? ""}
-                        copied={copied}
-                        onCopy={handleCopyCode}
-                      />
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span>
+                        Room{" "}
+                        <span className="select-all font-mono tracking-[0.08em]">
+                          {room?.code}
+                        </span>
+                      </span>
+                      {copyInviteButton}
                     </span>
                   }
                   trailing={
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={leave}
+                      onClick={() =>
+                        (room?.members.length ?? 0) > 1
+                          ? setDialog({ kind: "leave" })
+                          : leave()
+                      }
                       icon={<LogOut className="h-4 w-4" aria-hidden />}
                     >
-                      Leave
+                      Leave room
                     </Button>
                   }
                 />
@@ -636,8 +620,11 @@ export function PremadePage() {
                         member={member ?? undefined}
                         slotIndex={slotIndex}
                         isOwner={cardIsOwner}
+                        onInvite={() => setDialog({ kind: "invite" })}
                         onKick={
-                          canKickThisMember ? (m) => setPendingKick(m) : undefined
+                          canKickThisMember
+                            ? (m) => setDialog({ kind: "kick", member: m })
+                            : undefined
                         }
                         suggestedSkinId={
                           isOwner && suggestion ? suggestion.skinId : undefined
@@ -661,15 +648,15 @@ export function PremadePage() {
             <Reveal delay={0.08} className="col-span-12">
               <GlassCard className="flex flex-col gap-4">
                 <CardHeader
-                  eyebrow={isOwner ? "Command" : "Actions"}
-                  title="Room Controls"
+                  eyebrow="Actions"
+                  title="Room controls"
                   trailing={<AutoRollPill />}
                 />
                 <div className="relative flex flex-col gap-3">
                   {isSyncing && (
                     <SyncProgressBar
                       progress={syncProgress}
-                      label="Computing synergies..."
+                      label="Checking your skins..."
                     />
                   )}
                   {isOwner && room && room.synergy && phase === "ChampSelect" && (
@@ -702,8 +689,8 @@ export function PremadePage() {
                         onDismiss={synergyCoach.dismiss}
                         arrow="top"
                         className="mx-auto mt-3"
-                        title="Match the team"
-                        description="Pick a Skin Line or color here and the whole squad rolls into a coordinated combo."
+                        title="Pick the team theme"
+                        description="Choose a skin line or a color. Everyone who owns one gets a matching skin."
                       />
                     </>
                   )}
@@ -723,16 +710,6 @@ export function PremadePage() {
                 </div>
               </GlassCard>
             </Reveal>
-
-            {/* ---------- Online Friends ---------- */}
-            <Reveal delay={0.16} className="col-span-12">
-              <OnlineFriendsList
-                friends={onlineFriends}
-                currentRoomCode={room?.code}
-                roomMemberNames={roomMemberNames}
-                isLcuConnected={isConnected}
-              />
-            </Reveal>
           </div>
         </div>
       </main>
@@ -745,76 +722,96 @@ export function PremadePage() {
         />
       )}
 
-      {/* Owner-triggered kick confirmation. Closes on cancel; on confirm, the
-          server emits room-closed → kicked to the target's socket and a fresh
-          room-state to everyone else, so we just fire-and-forget. */}
-      {pendingKick && (
-        <KickConfirmModal
-          memberName={pendingKick.name}
-          onCancel={() => setPendingKick(null)}
-          onConfirm={() => {
-            roomsClient.kickMember(pendingKick.id);
-            setPendingKick(null);
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {dialog?.kind === "invite" && (
+          <Modal
+            key="invite"
+            title="Invite a friend"
+            icon={<UserPlus className="h-4 w-4" aria-hidden />}
+            onClose={closeDialog}
+            footer={copyInviteButton}
+          >
+            <OnlineFriendsList
+              friends={onlineFriends}
+              currentRoomCode={room?.code}
+              roomMemberNames={roomMemberNames}
+              isLcuConnected={isConnected}
+            />
+          </Modal>
+        )}
+        {dialog?.kind === "leave" && (
+          <Modal
+            key="leave"
+            title="Leave the room?"
+            icon={<LogOut className="h-4 w-4" aria-hidden />}
+            danger
+            onClose={closeDialog}
+            footer={
+              <ConfirmButtons
+                cancel="Stay"
+                confirm="Leave room"
+                onCancel={closeDialog}
+                onConfirm={leave}
+              />
+            }
+          >
+            <p className="m-0">
+              Your friends stay in it
+              {isOwner && ", and one of them becomes the room owner"}. You can
+              come back with the code {room?.code}.
+            </p>
+          </Modal>
+        )}
+        {dialog?.kind === "kick" && (
+          <Modal
+            key="kick"
+            title={`Remove ${displayName(dialog.member.name)}?`}
+            icon={<UserMinus className="h-4 w-4" aria-hidden />}
+            danger
+            onClose={closeDialog}
+            footer={
+              <ConfirmButtons
+                cancel="Cancel"
+                confirm="Remove"
+                onCancel={closeDialog}
+                onConfirm={() => {
+                  roomsClient.kickMember(dialog.member.id);
+                  closeDialog();
+                }}
+              />
+            }
+          >
+            <p className="m-0">
+              They won&apos;t be able to come back to this room.
+            </p>
+          </Modal>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 /* ---------- Local primitives (scoped to Rooms) ---------- */
 
-function RoomCodePill({
-  code,
-  copied,
-  onCopy,
+function ConfirmButtons({
+  cancel,
+  confirm,
+  onCancel,
+  onConfirm,
 }: {
-  code: string;
-  copied: boolean;
-  onCopy: () => void;
+  cancel: string;
+  confirm: string;
+  onCancel: () => void;
+  onConfirm: () => void;
 }) {
   return (
-    <motion.button
-      type="button"
-      onClick={onCopy}
-      whileHover={{ y: -1 }}
-      whileTap={{ scale: 0.97 }}
-      transition={{ type: "spring", stiffness: 400, damping: 24 }}
-      className={cn(
-        "group relative inline-flex items-center gap-2 rounded-full border border-white/10",
-        "bg-white/[0.03] px-3 py-1 text-[0.85em] font-bold tracking-[0.08em] text-white",
-        "transition-colors duration-200 hover:border-white/25 hover:bg-white/[0.06]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-      )}
-      title="Copy room code"
-    >
-      <span className="font-mono">{code}</span>
-      <AnimatePresence mode="wait" initial={false}>
-        {copied ? (
-          <motion.span
-            key="copied"
-            initial={{ opacity: 0, scale: 0.85 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.85 }}
-            transition={{ duration: 0.18 }}
-            className="inline-flex items-center gap-1 rounded-full bg-emerald-400/90 px-2 py-0.5 text-[0.6em] font-semibold uppercase tracking-[0.14em] text-emerald-950"
-          >
-            <Check className="h-3 w-3" aria-hidden />
-            Copied
-          </motion.span>
-        ) : (
-          <motion.span
-            key="copy"
-            initial={{ opacity: 0, scale: 0.85 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.85 }}
-            transition={{ duration: 0.18 }}
-            className="inline-flex items-center text-muted transition-colors group-hover:text-white"
-          >
-            <Copy className="h-3.5 w-3.5" aria-hidden />
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </motion.button>
+    <>
+      <Button variant="secondary" className="flex-1" onClick={onCancel}>
+        {cancel}
+      </Button>
+      <Button variant="danger" className="flex-1" onClick={onConfirm}>
+        {confirm}
+      </Button>
+    </>
   );
 }

@@ -20,6 +20,7 @@ function setup(extra?: React.ReactNode) {
         selection={{
           championId: 103,
           championAlias: "Ahri",
+          championName: "Ahri",
           skinId: 103001,
           chromaId: 0,
           locked: true,

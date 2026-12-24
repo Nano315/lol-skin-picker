@@ -91,7 +91,7 @@ export function ChampionList({
           placeholder="Search champion…"
           className={cn(
             "block w-full rounded-2xl border border-white/[0.08] bg-white/[0.02] py-2 pl-9 pr-3",
-            "text-sm text-white placeholder:text-white/40",
+            "text-sm text-white placeholder:text-white/55",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
             "transition-colors duration-150 hover:border-white/15"
           )}
@@ -138,7 +138,7 @@ export function ChampionList({
           title="Refresh from client"
           aria-label="Refresh from client"
           className={cn(
-            "flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.06] bg-white/[0.02] text-white/50",
+            "flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.06] bg-white/[0.02] text-white/55",
             "transition-colors duration-150 hover:border-white/15 hover:text-white",
             "disabled:cursor-not-allowed disabled:opacity-40"
           )}
@@ -156,7 +156,7 @@ export function ChampionList({
           <ListSkeleton />
         ) : visible.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-            <p className="m-0 text-sm text-white/50">
+            <p className="m-0 text-sm text-white/55">
               {search ? "No champion matches." : "No owned champions found."}
             </p>
           </div>
@@ -222,7 +222,7 @@ function ChampionRow({
         <span className="truncate text-sm font-semibold text-white">
           {champion.name}
         </span>
-        <span className="flex items-center gap-2 text-[11px] text-white/50">
+        <span className="flex items-center gap-2 text-[11px] text-white/55">
           <span className="inline-flex items-center gap-1">
             <Trophy className="h-3 w-3" aria-hidden />
             {formatMastery(champion.mastery)}
@@ -236,7 +236,7 @@ function ChampionRow({
       </div>
       {exclusionCount > 0 && (
         <span
-          className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-accent-strong"
+          className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-accent-light"
           title={`${exclusionCount} excluded`}
         >
           <SlidersHorizontal className="h-2.5 w-2.5" aria-hidden />

@@ -71,7 +71,7 @@ export default function InclusionToggle({
         "inline-flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md transition-colors duration-150",
         excluded
           ? "border-rose-300/40 bg-rose-300/15 text-rose-300 hover:bg-rose-300/20"
-          : "border-white/[0.08] bg-white/[0.04] text-white/50 hover:border-white/20 hover:text-white",
+          : "border-white/[0.08] bg-white/[0.04] text-white/55 hover:border-white/20 hover:text-white",
         isDisabled && "cursor-not-allowed opacity-40"
       )}
     >

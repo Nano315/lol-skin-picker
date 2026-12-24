@@ -1,5 +1,6 @@
 import { Ban } from "lucide-react";
 import type { ColorSynergy } from "@/features/roomsClient";
+import { colorName } from "@/features/utils/colorName";
 import { cn } from "@/lib/utils";
 
 interface ChromaSelectorProps {
@@ -24,19 +25,19 @@ export function ChromaSelector({ synergies, onApply, activeColor, totalMembers, 
   return (
     <div className="mb-4 flex flex-col gap-2 rounded-2xl bg-black/20 p-3">
       <div className="text-xs font-medium uppercase tracking-[0.1em] text-muted">
-        Chromas
+        Team theme · Colors
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => onApply(null)}
-          title="Default (No Chroma)"
+          title="No color picked"
           disabled={disabled}
           className={cn(
             "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-all duration-200",
             "disabled:cursor-not-allowed disabled:opacity-50",
             defaultActive
-              ? "border-transparent bg-gradient-to-br from-accent-strong to-accent text-white shadow-accent-glow"
+              ? "border-transparent bg-accent-cta text-white shadow-accent-glow"
               : "border-white/10 bg-white/[0.05] text-white/90 hover:-translate-y-0.5 hover:bg-white/[0.1]"
           )}
         >
@@ -45,13 +46,14 @@ export function ChromaSelector({ synergies, onApply, activeColor, totalMembers, 
         </button>
         {synergies.map((s) => {
           const isActive = activeColor === s.color;
+          const label = `${colorName(s.color)}: ${s.members.length} of ${totalMembers} players`;
           return (
             <button
               key={s.color}
               type="button"
               onClick={() => onApply(s.color)}
-              title={`Sync on ${s.color}`}
-              aria-label={`Sync the squad on color ${s.color} — ${s.members.length} of ${totalMembers} own a matching skin`}
+              title={label}
+              aria-label={label}
               disabled={disabled}
               style={{ backgroundColor: s.color }}
               className={cn(

@@ -32,7 +32,7 @@ export function truncateForDisplay(
 }
 
 /** Raccourci pour un pseudo de joueur. */
-export function displayName(value: unknown, fallback = "Joueur"): string {
+export function displayName(value: unknown, fallback = "Player"): string {
   return truncateForDisplay(value, MAX_DISPLAY_NAME, fallback);
 }
 

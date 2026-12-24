@@ -67,6 +67,7 @@ const select = async (change: Partial<Selection>) => {
   lol.selection = {
     championId: AHRI,
     championAlias: "Ahri",
+    championName: "Ahri",
     skinId: 0,
     chromaId: 0,
     locked: true,

@@ -24,7 +24,7 @@ type ButtonProps = NativeProps &
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
-    "shine bg-gradient-to-b from-accent-strong to-accent text-white shadow-accent-glow ring-1 ring-white/20 hover:shadow-accent-glow-strong",
+    "shine bg-accent-cta text-white shadow-accent-glow ring-1 ring-white/20 hover:shadow-accent-glow-strong",
   secondary:
     "glass text-ink/90 hover:text-white hover:bg-white/[0.06] border border-white/10",
   magic:
@@ -32,7 +32,7 @@ const VARIANT_CLASSES: Record<Variant, string> = {
   ghost:
     "text-muted hover:text-white hover:bg-white/[0.04]",
   danger:
-    "shine bg-gradient-to-b from-rose-500 to-rose-700 text-white shadow-[0_0_16px_rgba(244,63,94,0.45)] ring-1 ring-white/20 hover:shadow-[0_0_24px_rgba(244,63,94,0.6)]",
+    "shine bg-gradient-to-b from-rose-600 to-rose-700 text-white shadow-[0_0_16px_rgba(244,63,94,0.45)] ring-1 ring-white/20 hover:shadow-[0_0_24px_rgba(244,63,94,0.6)]",
 };
 
 const SIZE_CLASSES: Record<Size, string> = {

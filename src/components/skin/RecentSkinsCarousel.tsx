@@ -149,7 +149,7 @@ export function RecentSkinsCarousel({
     </>
   );
   const helper = isFallback
-    ? "Roll a few skins in champ select and your real history takes over here."
+    ? "Play a few games and your last skins take over here."
     : "Hover to preview, click to pin one for a few seconds.";
 
   return (
@@ -166,7 +166,7 @@ export function RecentSkinsCarousel({
       />
 
       {skins.length === 0 ? (
-        <p className="m-0 py-6 text-center text-sm text-white/50">
+        <p className="m-0 py-6 text-center text-sm text-white/55">
           No history yet — your next picks will land here.
         </p>
       ) : (
@@ -259,7 +259,7 @@ function Thumbnail({
         }}
       />
 
-      {/* Bottom-anchored champion alias label. Subtle so it doesn't fight
+      {/* Bottom-anchored champion name label. Subtle so it doesn't fight
           the splash; brightens on active for a "this one's playing" vibe. */}
       <span
         className={cn(
@@ -269,7 +269,7 @@ function Thumbnail({
           active ? "text-white" : "text-white/75"
         )}
       >
-        {skin.championAlias}
+        {skin.championName}
       </span>
     </motion.button>
   );

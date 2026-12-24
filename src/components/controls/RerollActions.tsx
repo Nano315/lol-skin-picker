@@ -146,13 +146,13 @@ export default function RerollActions({
   const statusMessage = !isConnected
     ? "Waiting for League Client..."
     : !inChampSelect
-    ? "Waiting for Champion Select..."
+    ? "Waiting for champion select..."
     : !hasChampion
     ? "Select a champion..."
     : !isLocked
-    ? "Lock in your champion to sync"
+    ? "Lock in your champion to reroll"
     : matchLocked
-    ? "Match locked — unlock to reroll"
+    ? "You're keeping this skin. Unlock it to reroll."
     : null;
 
   const teamButton = teamAction && (
@@ -163,8 +163,8 @@ export default function RerollActions({
       title={teamAction.label ?? "Reroll team"}
       subtitle={
         teamAction.label
-          ? "New shared theme for everyone ready"
-          : "No shared theme"
+          ? "New team theme for everyone ready"
+          : "No team theme to roll"
       }
       onClick={teamAction.onClick}
       loading={false}
@@ -328,7 +328,7 @@ function CTAAction({
       aria-keyshortcuts={ariaKeyshortcuts}
       className={cn(
         "shine group relative overflow-hidden rounded-3xl text-left text-white",
-        "bg-gradient-to-b from-accent-strong to-accent",
+        "bg-accent-cta",
         "ring-1 ring-white/20 shadow-accent-glow hover:shadow-accent-glow-strong",
         "transition-shadow duration-300",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
@@ -367,7 +367,7 @@ function CTAAction({
           </span>
           <span
             className={cn(
-              "truncate leading-snug text-white/80",
+              "truncate leading-snug text-white/90",
               compact ? "text-[11.5px]" : "text-[12.5px]"
             )}
           >
@@ -382,7 +382,7 @@ function CTAAction({
 
 function CTABadge({ children }: { children: React.ReactNode }) {
   return (
-    <div className="ml-auto hidden shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/95 ring-1 ring-white/25 sm:inline-flex">
+    <div className="ml-auto hidden shrink-0 items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-1 text-[11px] font-semibold text-white/95 ring-1 ring-white/25 sm:inline-flex">
       {children}
     </div>
   );

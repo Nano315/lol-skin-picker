@@ -24,20 +24,20 @@ export function SkinLineageSelector({ synergies, onApply, activeId, totalMembers
   const baseOption =
     "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50";
   const activeOption =
-    "border-transparent bg-gradient-to-br from-accent-strong to-accent text-white shadow-accent-glow";
+    "border-transparent bg-accent-cta text-white shadow-accent-glow";
   const idleOption =
     "border-white/10 bg-white/[0.05] text-white/90 hover:-translate-y-0.5 hover:bg-white/[0.1]";
 
   return (
     <div className="mb-4 flex flex-col gap-2 rounded-2xl bg-black/20 p-3">
       <div className="text-xs font-medium uppercase tracking-[0.1em] text-muted">
-        Skin Lines
+        Team theme · Skin lines
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => onApply(null)}
-          title="Default (No Skin Line)"
+          title="No skin line picked"
           disabled={disabled}
           className={cn(baseOption, defaultActive ? activeOption : idleOption)}
           aria-pressed={defaultActive}
@@ -52,7 +52,7 @@ export function SkinLineageSelector({ synergies, onApply, activeId, totalMembers
               key={s.skinLineId}
               type="button"
               onClick={() => onApply(s.skinLineId)}
-              title={`Sync on ${s.skinLineName}`}
+              title={`${displaySkinLineName(s.skinLineName)}: ${s.members.length} of ${totalMembers} players`}
               disabled={disabled}
               className={cn(baseOption, isActive ? activeOption : idleOption)}
               aria-pressed={isActive}

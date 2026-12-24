@@ -13,6 +13,8 @@ const config: Config = {
         accent: {
           DEFAULT: "#8b5cf6",
           strong: "#a855f7",
+          // Violet des textes : les deux autres passent sous 4,5 de contraste.
+          light: "#a78bfa",
           soft: "rgba(139, 92, 246, 0.5)",
         },
         glass: {
@@ -27,6 +29,8 @@ const config: Config = {
         display: ["Inter", "system-ui", "sans-serif"],
       },
       backgroundImage: {
+        // Violet assez fonce pour porter du texte blanc.
+        "accent-cta": "linear-gradient(to bottom, #9333ea, #7c3aed)",
         "grid-dim":
           "linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)",
         "glow-radial":

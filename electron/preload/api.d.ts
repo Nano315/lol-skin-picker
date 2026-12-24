@@ -71,6 +71,7 @@ declare global {
       getSelection: () => Promise<{
         championId: number;
         championAlias: string;
+        championName: string;
         skinId: number;
         chromaId: number;
         locked: boolean;
@@ -80,6 +81,7 @@ declare global {
         cb: (s: {
           championId: number;
           championAlias: string;
+          championName: string;
           skinId: number;
           chromaId: number;
           locked: boolean;
@@ -279,7 +281,6 @@ declare global {
 
   type UpdateStatus =
     | "idle"
-    | "checking"
     | "available"
     | "downloading"
     | "downloaded"

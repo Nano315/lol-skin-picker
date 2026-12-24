@@ -4,7 +4,7 @@
  * Three steps designed to give a casual LoL player the gist of the app in
  * ~30 seconds, without blocking discovery of the rest:
  *
- *   1. Promise — "You lock. SkinPicker rolls." (single value-prop sentence)
+ *   1. Promise — "You lock in. Skin Picker rolls." (single value-prop sentence)
  *   2. Map — the four tabs, animated chip grid with one-line each
  *   3. Bridge — live LCU connection status + telemetry consent inline
  *
@@ -130,7 +130,7 @@ export function WelcomeFlow({
             aria-label="Skip onboarding"
             className={cn(
               "absolute right-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium",
-              "text-white/50 transition-colors duration-150 hover:bg-white/[0.05] hover:text-white"
+              "text-white/55 transition-colors duration-150 hover:bg-white/[0.05] hover:text-white"
             )}
           >
             Skip
@@ -198,10 +198,10 @@ function Step1({ reduced, onNext }: { reduced: boolean; onNext: () => void }) {
         id="welcome-flow-title"
         className="m-0 text-center text-2xl font-bold leading-tight text-white sm:text-3xl"
       >
-        You lock. <GradientText>SkinPicker</GradientText> rolls.
+        You lock in. <GradientText>Skin Picker</GradientText> rolls.
       </h1>
       <p className="m-0 mx-auto mt-4 max-w-[480px] text-center text-sm leading-relaxed text-white/70 sm:text-base">
-        Lock in a champion and SkinPicker grabs a random skin and chroma from
+        Lock in a champion and Skin Picker grabs a random skin and chroma from
         the ones you own — applied straight to your League client. Not a single
         button to press.
       </p>
@@ -237,7 +237,7 @@ const TABS: Array<{
   {
     icon: Users,
     name: "Premade",
-    desc: "Sync skins across your whole team",
+    desc: "Match skins with your whole team",
     gradient: "from-blue-500/[0.16] to-cyan-500/[0.06]",
   },
   {
@@ -387,11 +387,16 @@ function Step3({
           </div>
           <p className="m-0 mt-0.5 text-xs leading-relaxed text-white/65">
             {connected
-              ? "All set — hop into a game whenever you want, SkinPicker takes it from there."
-              : "Launch the League client and SkinPicker will hook in automatically as soon as it's running."}
+              ? "All set — hop into a game whenever you want, Skin Picker takes it from there."
+              : "Launch the League client. Skin Picker connects by itself as soon as it's running."}
           </p>
         </div>
       </div>
+
+      <p className="m-0 mt-3 text-balance text-center text-xs leading-relaxed text-white/65">
+        By default, Skin Picker starts with Windows so it never misses a game.
+        You can turn that off in Settings.
+      </p>
 
       {/* Telemetry consent — only shown the first time. On replay, the user
           has already answered; re-showing the toggle would invite an
@@ -405,7 +410,7 @@ function Step3({
             </span>
             <div className="min-w-0">
               <div className="text-sm font-semibold text-white">
-                Help improve SkinPicker?
+                Help improve Skin Picker?
               </div>
               <p className="m-0 mt-0.5 text-xs leading-relaxed text-white/65">
                 Share anonymous data about which features you use. Nothing

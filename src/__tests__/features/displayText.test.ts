@@ -37,10 +37,10 @@ describe("displayText — non-regression vague 3", () => {
   });
 
   it("retombe sur la valeur par defaut pour une entree vide ou invalide", () => {
-    expect(displayName("")).toBe("Joueur");
-    expect(displayName(null)).toBe("Joueur");
-    expect(displayName(undefined)).toBe("Joueur");
-    expect(displayName(42)).toBe("Joueur");
+    expect(displayName("")).toBe("Player");
+    expect(displayName(null)).toBe("Player");
+    expect(displayName(undefined)).toBe("Player");
+    expect(displayName(42)).toBe("Player");
     expect(displaySkinLineName({})).toBe("Skin line");
   });
 

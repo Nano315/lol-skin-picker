@@ -101,6 +101,7 @@ const api = {
     cb: (s: {
       championId: number;
       championAlias: string;
+      championName: string;
       skinId: number;
       chromaId: number;
       locked: boolean;

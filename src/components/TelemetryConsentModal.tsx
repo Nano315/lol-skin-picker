@@ -62,7 +62,7 @@ export function TelemetryConsentModal({ onAccept, onDecline }: Props) {
               id="telemetry-title"
               className="m-0 text-xl font-bold leading-tight text-white"
             >
-              Help improve <GradientText>SkinPicker</GradientText>?
+              Help improve <GradientText>Skin Picker</GradientText>?
             </h2>
           </div>
 

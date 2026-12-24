@@ -88,7 +88,7 @@ export default function ControlBar({
           )}
         >
           <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
-            Suggest a color to your commander
+            Suggest a color to the room owner
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {synergyColors.map((synergy) => (

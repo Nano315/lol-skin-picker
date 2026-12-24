@@ -17,7 +17,21 @@ type MenuItemTemplate = { label?: string; click?: () => void; type?: string };
 const state = vi.hoisted(() => ({
   templates: [] as MenuItemTemplate[][],
   trayHandlers: new Map<string, () => void>(),
+  packaged: false,
+  updaterHandlers: new Map<string, (arg: unknown) => void>(),
+  downloadUpdate: vi.fn(async () => {}),
 }));
+
+vi.mock("node:module", () => {
+  const createRequire = () => () => ({
+    autoUpdater: {
+      on: (event: string, cb: (arg: unknown) => void) =>
+        state.updaterHandlers.set(event, cb),
+      downloadUpdate: state.downloadUpdate,
+    },
+  });
+  return { default: { createRequire }, createRequire };
+});
 
 vi.mock("electron", () => {
   class FakeTray {
@@ -29,7 +43,9 @@ vi.mock("electron", () => {
   }
   return {
     app: {
-      isPackaged: false,
+      get isPackaged() {
+        return state.packaged;
+      },
       getVersion: () => "9.9.9",
       getAppPath: () => "/fake-app",
     },
@@ -41,7 +57,7 @@ vi.mock("electron", () => {
     },
     Tray: FakeTray,
     nativeImage: { createFromPath: () => ({}) },
-    dialog: { showMessageBox: vi.fn(), showErrorBox: vi.fn() },
+    dialog: { showMessageBox: vi.fn() },
   };
 });
 
@@ -65,7 +81,12 @@ vi.mock("../../utils/fetchWithTimeout", () => ({
   fetchWithTimeout: vi.fn(),
 }));
 
-import { setupTray } from "../../main/windows/tray";
+import {
+  downloadUpdate,
+  getUpdateState,
+  setupTray,
+  updaterHooks,
+} from "../../main/windows/tray";
 
 function makeWindow(initial: { visible?: boolean; minimized?: boolean } = {}) {
   const listeners = new Map<string, Array<() => void>>();
@@ -193,5 +214,34 @@ describe("tray Show/Hide App", () => {
 
     expect(win.show).not.toHaveBeenCalled();
     expect(win.visible).toBe(false);
+  });
+});
+
+describe("etat de la mise a jour", () => {
+  it("survit aux verifications periodiques, et ne signale que les telechargements rates", async () => {
+    state.packaged = true;
+    updaterHooks(() => null);
+    const emit = (event: string, arg: unknown) =>
+      state.updaterHandlers.get(event)!(arg);
+    const offline = new Error("net::ERR_INTERNET_DISCONNECTED");
+
+    emit("update-available", { version: "10.0.0" });
+    emit("error", offline);
+    expect(getUpdateState()).toMatchObject({
+      status: "available",
+      newVersion: "10.0.0",
+    });
+
+    state.downloadUpdate.mockImplementationOnce(async () => {
+      emit("error", offline);
+      throw offline;
+    });
+    await expect(downloadUpdate()).rejects.toThrow();
+    expect(getUpdateState().status).toBe("error");
+
+    await downloadUpdate();
+    emit("update-downloaded", { version: "10.0.0" });
+    emit("update-available", { version: "10.0.0" });
+    expect(getUpdateState().status).toBe("downloaded");
   });
 });

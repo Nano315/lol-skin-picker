@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowUp, Check, Download, Loader2, Sparkles, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUp,
+  Download,
+  Loader2,
+  RotateCcw,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useUpdateAvailability } from "@/features/hooks/useUpdateAvailability";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +52,10 @@ export default function UpdateAvailableChip() {
     return () => document.removeEventListener("keydown", handler);
   }, [open]);
 
+  // Une simple verification ratee ne change pas l'etat (cf. updaterHooks).
+  const failed = state.status === "error";
   const visible =
+    failed ||
     state.status === "available" ||
     state.status === "downloading" ||
     state.status === "downloaded";
@@ -69,8 +80,16 @@ export default function UpdateAvailableChip() {
     if (state.status === "downloaded") {
       return (
         <>
-          <Check className="h-3 w-3" aria-hidden />
-          <span>Install</span>
+          <RotateCcw className="h-3 w-3" aria-hidden />
+          <span>Restart to update</span>
+        </>
+      );
+    }
+    if (failed) {
+      return (
+        <>
+          <AlertTriangle className="h-3 w-3" aria-hidden />
+          <span>Update failed</span>
         </>
       );
     }
@@ -86,7 +105,8 @@ export default function UpdateAvailableChip() {
     if (state.status === "downloading")
       return `Downloading update ${state.percent ?? 0}%`;
     if (state.status === "downloaded")
-      return `Update ${versionLabel} ready to install — click to install`;
+      return `Update ${versionLabel} ready — restart to update`;
+    if (failed) return "Update failed — click to try again";
     return `Update ${versionLabel} available — click for details`;
   })();
 
@@ -107,12 +127,11 @@ export default function UpdateAvailableChip() {
         whileTap={reduced ? undefined : { scale: 0.96 }}
         className={cn(
           "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5",
-          "border border-emerald-400/30 bg-emerald-500/[0.12]",
-          "text-[11px] font-semibold tracking-tight text-emerald-200",
-          "shadow-[0_0_16px_-4px_rgba(16,185,129,0.4)]",
-          "transition-colors duration-200",
-          "hover:border-emerald-400/50 hover:bg-emerald-500/[0.18] hover:text-emerald-100",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/40",
+          "border text-[11px] font-semibold tracking-tight",
+          "transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2",
+          failed
+            ? "border-amber-400/40 bg-amber-500/[0.12] text-amber-200 hover:bg-amber-500/[0.2] focus-visible:ring-amber-400/40"
+            : "border-emerald-400/30 bg-emerald-500/[0.12] text-emerald-200 shadow-[0_0_16px_-4px_rgba(16,185,129,0.4)] hover:border-emerald-400/50 hover:bg-emerald-500/[0.18] hover:text-emerald-100 focus-visible:ring-emerald-400/40"
         )}
       >
         {/* Dot pulse a gauche pour attirer l'oeil — masque pendant le download
@@ -157,13 +176,15 @@ export default function UpdateAvailableChip() {
                     ? "Update ready"
                     : state.status === "downloading"
                       ? "Downloading update"
-                      : "Update available"}
+                      : failed
+                        ? "Update failed"
+                        : "Update available"}
                 </h3>
                 {state.newVersion && (
                   <p className="m-0 mt-0.5 text-xs text-white/60">
                     v{state.newVersion}
                     {channelLabel && (
-                      <span className="ml-1.5 text-white/40">
+                      <span className="ml-1.5 text-white/55">
                         ({channelLabel})
                       </span>
                     )}
@@ -174,14 +195,20 @@ export default function UpdateAvailableChip() {
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close"
-                className="-mr-1 -mt-1 inline-flex h-7 w-7 items-center justify-center rounded-full text-white/40 transition-colors hover:bg-white/[0.06] hover:text-white"
+                className="-mr-1 -mt-1 inline-flex h-7 w-7 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white"
               >
                 <X className="h-3.5 w-3.5" aria-hidden />
               </button>
             </div>
 
+            {failed && (
+              <p className="m-0 mt-3 text-xs text-white/80">
+                Check your internet connection, then try again.
+              </p>
+            )}
+
             {state.currentVersion && (
-              <p className="m-0 mt-3 text-[11px] text-white/40">
+              <p className="m-0 mt-3 text-[11px] text-white/55">
                 Current: v{state.currentVersion}
               </p>
             )}
@@ -194,7 +221,7 @@ export default function UpdateAvailableChip() {
                     style={{ width: `${state.percent ?? 0}%` }}
                   />
                 </div>
-                <p className="m-0 mt-1.5 text-[11px] text-white/50">
+                <p className="m-0 mt-1.5 text-[11px] text-white/55">
                   {state.percent ?? 0}% downloaded
                 </p>
               </div>
@@ -216,24 +243,25 @@ export default function UpdateAvailableChip() {
                   }}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5",
-                    "bg-gradient-to-b from-emerald-400 to-emerald-600 text-xs font-semibold text-white",
+                    "bg-gradient-to-b from-emerald-700 to-emerald-800 text-xs font-semibold text-white",
                     "shadow-[0_8px_24px_-8px_rgba(16,185,129,0.7)] ring-1 ring-white/20",
                     "transition-shadow duration-200 hover:shadow-[0_10px_28px_-6px_rgba(16,185,129,0.85)]",
                   )}
                 >
-                  <Check className="h-3 w-3" aria-hidden />
-                  Install &amp; restart
+                  <RotateCcw className="h-3 w-3" aria-hidden />
+                  Restart to update
                 </button>
               ) : (
                 <button
                   type="button"
                   disabled={state.status === "downloading"}
                   onClick={() => {
-                    void download();
+                    // L'echec revient par l'etat diffuse, la pastille l'affiche.
+                    void download().catch(() => {});
                   }}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5",
-                    "bg-gradient-to-b from-emerald-400 to-emerald-600 text-xs font-semibold text-white",
+                    "bg-gradient-to-b from-emerald-700 to-emerald-800 text-xs font-semibold text-white",
                     "shadow-[0_8px_24px_-8px_rgba(16,185,129,0.7)] ring-1 ring-white/20",
                     "transition-shadow duration-200 hover:shadow-[0_10px_28px_-6px_rgba(16,185,129,0.85)]",
                     "disabled:cursor-not-allowed disabled:opacity-60",
@@ -247,7 +275,7 @@ export default function UpdateAvailableChip() {
                   ) : (
                     <>
                       <Download className="h-3 w-3" aria-hidden />
-                      Install now
+                      {failed ? "Try again" : "Download"}
                     </>
                   )}
                 </button>

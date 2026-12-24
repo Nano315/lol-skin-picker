@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { ReactNode } from "react";
+import { useGameflow } from "@/features/hooks/useGameflow";
 import { cn } from "@/lib/utils";
 
 type RevealProps = {
@@ -16,7 +17,8 @@ type RevealProps = {
 
 /**
  * Entrance animation wrapper. `whileInView` by default (scroll-triggered) or
- * mount-triggered via `onMount`. Respects prefers-reduced-motion.
+ * mount-triggered via `onMount`. Respects prefers-reduced-motion, and stays
+ * still during champion select: the player is on a timer.
  *
  * Note: we deliberately *don't* animate `opacity` — only the `y` translate.
  * Reason: the GlassCard children rely on `backdrop-blur` to hide the
@@ -30,14 +32,15 @@ export default function Reveal({
   className,
   delay = 0,
   y = 24,
-  duration = 0.8,
+  duration = 0.2,
   as = "div",
   onMount = true,
 }: RevealProps) {
   const reduced = useReducedMotion();
+  const inChampSelect = useGameflow() === "ChampSelect";
   const MotionTag = motion[as];
 
-  const initial = reduced ? false : { y };
+  const initial = reduced || inChampSelect ? false : { y };
   const target = { y: 0 };
   const transition = {
     duration,

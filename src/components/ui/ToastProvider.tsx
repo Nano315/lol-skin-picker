@@ -29,7 +29,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }) => {
       const id = `toast-${++toastId}`;
       const newToast: ToastItem = { id, type, message, duration };
-      setToasts((prev) => [...prev, newToast]);
+      setToasts((prev) =>
+        prev.some((t) => t.message === message) ? prev : [...prev, newToast]
+      );
     },
     []
   );
@@ -45,7 +47,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-label="Notifications"
-        className="pointer-events-none fixed right-4 top-12 z-[9999] flex max-w-sm flex-col gap-3"
+        // Sous l'en-tete : en bas, ils couvriraient les boutons de reroll.
+        className="pointer-events-none fixed inset-x-4 top-28 z-[9999] mx-auto flex max-w-sm flex-col gap-3"
       >
         <AnimatePresence initial={false}>
           {visibleToasts.map((toast) => (

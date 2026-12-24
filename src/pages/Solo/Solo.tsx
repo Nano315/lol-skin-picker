@@ -23,7 +23,6 @@ import { useOwnedSkins } from "@/features/hooks/useOwnedSkins";
 import { useSelection } from "@/features/hooks/useSelection";
 import { useChromaColor } from "@/features/hooks/useChromaColor";
 import { useCoachmark } from "@/features/onboarding/useCoachmark";
-import { useOnboarding } from "@/features/onboarding/useOnboarding";
 import { useCompanionSuggestion } from "@/features/companion/useCompanionSuggestion";
 import {
   useGlobalRecentSkins,
@@ -54,6 +53,7 @@ function syntheticSelection(skin: RecentSkinEntry): Selection {
   return {
     championId: skin.championId,
     championAlias: skin.championAlias,
+    championName: skin.championName,
     skinId: skin.skinId,
     chromaId: skin.chromaId,
     locked: false,
@@ -145,7 +145,7 @@ export default function Solo() {
   const championLabel =
     phase === "ChampSelect"
       ? hasLockedChampion
-        ? selection.championAlias
+        ? selection.championName
         : "Lock in your pick"
       : "—";
 
@@ -163,15 +163,12 @@ export default function Solo() {
   // the user can actually press the buttons we're highlighting).
   const rerollCoach = useCoachmark("rerollCoachSeen", hasLockedChampion);
 
-  // Decouverte du Draft Companion. Sequence APRES rerollCoach : les deux
-  // se declencheraient au meme premier champ select, et deux callouts
-  // simultanes s'annulent l'un l'autre. On enseigne le reroll d'abord, le
-  // sidecar a la draft suivante.
-  const { state: onboardingState } = useOnboarding();
+  // Decouverte du sidecar. Apres rerollCoach et au lock seulement : elle
+  // garderait sinon la place des l'ouverture de la selection.
   const shouldSuggestCompanion = useCompanionSuggestion(inChampSelect);
   const companionCoach = useCoachmark(
     "companionCoachSeen",
-    shouldSuggestCompanion && onboardingState.rerollCoachSeen
+    hasLockedChampion && shouldSuggestCompanion
   );
 
   const isClientReady = status === "connected";
@@ -190,7 +187,7 @@ export default function Solo() {
                   Waiting for <GradientText>League</GradientText>
                 </>
               }
-              description="SkinPicker hooks in the moment your client opens — just launch League."
+              description="Launch League of Legends. Skin Picker connects by itself."
               status={{
                 // `useConnection().status` is `"unknown" | "connected" |
                 // "disconnected"` — `"unknown"` is the boot-time state
@@ -260,7 +257,7 @@ export default function Solo() {
                       <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
                         <DetailItem
                           label="Phase"
-                          value={<AnimatedValue value={phase} />}
+                          value="Champion select"
                         />
                         <DetailItem
                           label="Champion"
@@ -284,7 +281,7 @@ export default function Solo() {
                         arrow="top"
                         className="mt-1"
                         title="Only one screen?"
-                        description="SkinPicker can dock a small window beside the client during draft — no more alt-tabbing. Turn it on in Settings, under Quick Controls."
+                        description="Skin Picker can dock a small window beside the client during champion select, so you never have to switch windows. Turn it on in Settings, under Quick Controls."
                       />
                     </GlassCard>
                   </motion.div>

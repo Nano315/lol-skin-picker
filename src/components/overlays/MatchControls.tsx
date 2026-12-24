@@ -14,6 +14,7 @@ import { Lock, Unlock, X, Clock } from "lucide-react";
 import { useMatchLock } from "@/features/matchLock/useMatchLock";
 import { useWidgetSide } from "@/features/matchLock/widgetSide";
 import { useGameflow } from "@/features/hooks/useGameflow";
+import { useSelection } from "@/features/hooks/useSelection";
 import { useCoachmark } from "@/features/onboarding/useCoachmark";
 import { Toggle } from "@/components/ui";
 import { Coachmark } from "@/components/coachmark/Coachmark";
@@ -43,6 +44,7 @@ export default function MatchControls() {
   const { locked, setLocked } = useMatchLock();
   const [side] = useWidgetSide();
   const phase = useGameflow();
+  const [selection] = useSelection();
   const reduced = useReducedMotion();
 
   const [open, setOpen] = useState(false);
@@ -51,11 +53,8 @@ export default function MatchControls() {
 
   const inMatch = IN_MATCH_PHASES.has(phase);
 
-  // Couche 3 — first time the user reaches a champ-select-or-later phase the
-  // floating widget shows a coachmark explaining what it does. We bind the
-  // ready flag to `inMatch` so it doesn't pop on lobby or in idle states
-  // (when the lock has no game to apply to anyway).
-  const matchLockCoach = useCoachmark("matchLockCoachSeen", inMatch);
+  // Couche 3 — explains the floating lock, once there is a skin to keep.
+  const matchLockCoach = useCoachmark("matchLockCoachSeen", selection.locked);
 
   // Auto-reset when leaving the post-game phases (per-game default). A
   // ChampSelect → Lobby transition (dodge) intentionally does NOT reset:
@@ -120,18 +119,18 @@ export default function MatchControls() {
           >
             <div className="flex items-start justify-between p-5 pb-4">
               <div>
-                <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-strong">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-light">
                   Match
                 </span>
                 <h3 className="m-0 mt-0.5 text-lg font-bold text-white">
-                  This Game
+                  This game
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close"
-                className="rounded-full p-1 text-white/40 transition-colors duration-150 hover:bg-white/[0.05] hover:text-white"
+                className="rounded-full p-1 text-white/55 transition-colors duration-150 hover:bg-white/[0.05] hover:text-white"
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>
@@ -156,16 +155,16 @@ export default function MatchControls() {
                 <div className="flex flex-1 items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-white">
-                      Lock skin this match
+                      Keep this skin
                     </div>
-                    <p className="m-0 mt-1 text-xs leading-relaxed text-white/50">
-                      Owner can't change your skin during champ select.
+                    <p className="m-0 mt-1 text-xs leading-relaxed text-white/55">
+                      No reroll and no team theme will change it.
                     </p>
                   </div>
                   <Toggle
                     checked={locked}
                     onChange={setLocked}
-                    aria-label="Lock skin this match"
+                    aria-label="Keep this skin"
                   />
                 </div>
               </div>
@@ -174,8 +173,8 @@ export default function MatchControls() {
             <div className="flex items-center gap-1.5 border-t border-white/[0.06] bg-white/[0.01] px-5 py-2.5 text-[11px] text-white/55">
               <Clock className="h-3 w-3" aria-hidden />
               {inMatch
-                ? "Active for this match"
-                : "Will apply to your next match"}
+                ? "Until the end of this game"
+                : "Applies to your next game"}
             </div>
           </motion.div>
         )}
@@ -192,7 +191,7 @@ export default function MatchControls() {
         whileHover={reduced ? undefined : { y: -2, scale: 1.05 }}
         whileTap={reduced ? undefined : { scale: 0.95 }}
         aria-label={
-          locked ? "Match locked — open controls" : "Open match controls"
+          locked ? "Skin kept. Open game controls" : "Open game controls"
         }
         aria-expanded={open}
         className={cn(
@@ -232,7 +231,7 @@ export default function MatchControls() {
           side === "right" ? "right-4" : "left-4"
         )}
         title="Keep this skin?"
-        description="Tap the lock to keep the current skin for one game. It auto-resets when the match ends."
+        description="Click the lock to keep your current skin for this game. It resets when the game ends."
       />
     </div>
   );

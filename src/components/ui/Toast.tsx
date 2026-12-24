@@ -52,7 +52,7 @@ const VARIANTS: Record<
 
 /**
  * Glass toast card. Hovering pauses auto-dismiss. Framer Motion handles
- * slide-in/out from the top-right of the viewport; respects reduced-motion.
+ * slide-in/out from under the header; respects reduced-motion.
  */
 export function Toast({
   id,
@@ -87,11 +87,11 @@ export function Toast({
   return (
     <motion.div
       layout
-      initial={reduced ? false : { opacity: 0, x: 48, scale: 0.96 }}
+      initial={reduced ? false : { opacity: 0, y: -16, scale: 0.96 }}
       animate={
         isExiting
-          ? { opacity: 0, x: 48, scale: 0.96 }
-          : { opacity: 1, x: 0, scale: 1 }
+          ? { opacity: 0, y: -16, scale: 0.96 }
+          : { opacity: 1, y: 0, scale: 1 }
       }
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       onMouseEnter={() => setIsPaused(true)}

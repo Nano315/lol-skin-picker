@@ -12,7 +12,7 @@ import type {
   InviteFailedPayload,
   InviteFailureReason,
 } from "./types";
-import { errorMessages } from "./utils/errorMessages";
+import { errorText } from "./utils/errorMessages";
 import { redactPuuid, redactName } from "./utils/redact";
 import { trackRoomCreate, trackRoomJoin, trackGroupReroll } from "./analytics/tracker";
 import { presenceStore } from "./presence/presenceStore";
@@ -83,6 +83,12 @@ export type RoomMember = {
   lockedSkin?: boolean;
 };
 
+/** Raison d'un `room-closed` -> code d'erreur montre au joueur. */
+const ROOM_CLOSED_CODES: Record<string, string> = {
+  kicked: "KICKED",
+  "server-restart": "SERVER_RESTARTED",
+};
+
 export type RoomState = {
   version?: number; // v2+ includes version
   id: string;
@@ -118,7 +124,6 @@ class RoomsClient {
   // Required on every socket action to prove membership (prevents room code
   // leaks from enabling impersonation).
   private memberToken: string | null = null;
-  private isLeaving = false;
 
   /**
    * Dernier etat du joueur, par evenement. Renvoye apres chaque `join-room` :
@@ -163,14 +168,29 @@ class RoomsClient {
     for (const l of this.listeners) l(room);
   }
 
-  private emitError(error: AppError) {
+  private toastError(error: AppError, duration?: number) {
+    this.toastCallback?.({ type: "error", message: errorText(error), duration });
+  }
+
+  private clearRoom() {
+    this.socket?.disconnect();
+    this.socket = null;
+    this.roomId = null;
+    this.memberId = null;
+    this.memberToken = null;
+    this.playerState.clear();
+    this.emitRoom(null);
+  }
+
+  /**
+   * Le serveur nous a sortis de la room. La page Premade l'ecrit chez elle ;
+   * si elle n'est pas ouverte, un toast. Jamais les deux.
+   */
+  private endRoom(code: string) {
+    this.clearRoom();
+    const error: AppError = { code, message: "Room closed" };
+    if (this.errorListeners.size === 0) this.toastError(error, 10_000);
     for (const l of this.errorListeners) l(error);
-    if (this.toastCallback) {
-      this.toastCallback({
-        type: 'error',
-        message: errorMessages[error.code] || error.message,
-      });
-    }
   }
 
   subscribe(listener: (room: RoomState | null) => void): () => void {
@@ -219,86 +239,55 @@ class RoomsClient {
   }
 
   // ---- REST : create / join ----
+  // Un echec leve une AppError : c'est a l'appelant de l'afficher.
   async createRoom(name: string): Promise<{ room: RoomState }> {
-    try {
-      const res = await fetch(`${ROOMS_SERVER_URL}/rooms`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
-      });
-
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        const error: AppError = {
-          code: data?.code || "INTERNAL_ERROR",
-          message: data?.error || "Failed to create room",
-        };
-        log.error("[roomsClient] Failed to create room", { status: res.status, msg: error.message });
-        throw error;
-      }
-
-      this.roomId = data.roomId;
-      this.memberId = data.memberId;
-      this.memberToken = data.memberToken ?? null;
-      const room = data.room as RoomState;
-      this.emitRoom(room);
-      log.info("[roomsClient] Room created and joined", {
-        roomId: this.roomId,
-        memberId: this.memberId,
-      });
-      trackRoomCreate();
-      return { room };
-    } catch (err: unknown) {
-      const error: AppError = (err && typeof err === 'object' && 'code' in err) 
-        ? err as AppError 
-        : {
-            code: "NETWORK_ERROR",
-            message: "Network error while creating room",
-          };
-      this.emitError(error);
-      throw error;
-    }
+    const room = await this.enterRoom("/rooms", { name });
+    trackRoomCreate();
+    return { room };
   }
 
   async joinRoom(code: string, name: string): Promise<{ room: RoomState }> {
-    try {
-      const res = await fetch(`${ROOMS_SERVER_URL}/rooms/join`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, name }),
-      });
+    const room = await this.enterRoom("/rooms/join", { code, name });
+    trackRoomJoin(room.members.length);
+    return { room };
+  }
 
-      const data = await res.json().catch(() => null);
-       if (!res.ok) {
-        const error: AppError = {
-          code: data?.code || "INTERNAL_ERROR",
-          message: data?.error || "Failed to join room",
-        };
-        log.error("[roomsClient] Failed to join room", { status: res.status, msg: error.message });
-        throw error;
-      }
+  private async enterRoom(path: string, body: object): Promise<RoomState> {
+    const res = await fetch(`${ROOMS_SERVER_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch((err) => {
+      log.error("[roomsClient] Rooms server unreachable", err);
+      const error: AppError = {
+        code: "SERVER_UNREACHABLE",
+        message: "Rooms server unreachable",
+      };
+      throw error;
+    });
 
-      this.roomId = data.roomId;
-      this.memberId = data.memberId;
-      this.memberToken = data.memberToken ?? null;
-      const room = data.room as RoomState;
-      this.emitRoom(room);
-      log.info("[roomsClient] Joined room", {
-        roomId: this.roomId,
-        memberId: this.memberId,
-      });
-      trackRoomJoin(room.members.length);
-      return { room };
-    } catch (err: unknown) {
-      const error: AppError = (err && typeof err === 'object' && 'code' in err) 
-        ? err as AppError 
-        : {
-            code: "NETWORK_ERROR",
-            message: "Network error while joining room",
-          };
-      this.emitError(error);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const error: AppError = {
+        // Un serveur plus ancien n'envoie pas de code : on montre sa phrase.
+        code: data?.code || (data?.error ? "REFUSED" : "INTERNAL_ERROR"),
+        message: data?.error || "Request failed",
+      };
+      log.error("[roomsClient] Room request refused", { path, status: res.status, msg: error.message });
       throw error;
     }
+
+    this.roomId = data.roomId;
+    this.memberId = data.memberId;
+    this.memberToken = data.memberToken ?? null;
+    const room = data.room as RoomState;
+    this.emitRoom(room);
+    log.info("[roomsClient] Entered room", {
+      path,
+      roomId: this.roomId,
+      memberId: this.memberId,
+    });
+    return room;
   }
 
   // ---- WebSocket ----
@@ -308,7 +297,6 @@ class RoomsClient {
     }
     if (this.socket) return;
 
-    this.isLeaving = false; // Reset flag on new connection
     this.socket = io(ROOMS_SERVER_URL, {
       autoConnect: true,
       query: {
@@ -329,25 +317,22 @@ class RoomsClient {
       this.playerState.forEach((data, event) => this.send(event, data));
     });
 
+    // Rien a afficher ici : l'etat du serveur suit le socket d'identite, qui
+    // tombe et revient en meme temps (cf. presenceStore).
     this.socket.on("disconnect", (reason) => {
       log.warn("[roomsClient] Socket.io disconnected", { reason });
-      if (!this.isLeaving) {
-       this.emitError({ code: 'NETWORK_ERROR', message: 'Socket disconnected' });
-      }
     });
 
     this.socket.on("connect_error", (error) => {
       log.error("[roomsClient] Socket.io connection error", error);
-      this.emitError({ code: 'NETWORK_ERROR', message: 'Socket connection failed' });
     });
 
     this.socket.on("error", (error: { code: string; message: string }) => {
       log.error("[roomsClient] Received server error", error);
-      const appError: AppError = {
-        code: error.code || "INTERNAL_ERROR",
-        message: error.message,
-      };
-      this.emitError(appError);
+      // Au retour d'une coupure, la room ou notre place peuvent avoir disparu.
+      if (error.code === "ROOM_NOT_FOUND") this.endRoom("ROOM_CLOSED");
+      else if (error.code === "MEMBER_NOT_FOUND") this.endRoom(error.code);
+      else this.toastError(error);
     });
 
     this.socket.on("room-state", (room: RoomState) => {
@@ -374,55 +359,14 @@ class RoomsClient {
 
     this.socket.on("room-closed", (payload: { reason?: string }) => {
       log.warn("[roomsClient] room closed", payload);
-      // Toast wording maps to the server-provided reason. "kicked" gets a
-      // dedicated copy so the user understands the room is fine, *they* were
-      // removed; everything else collapses to the generic "closed" path.
-      if (payload?.reason === "kicked") {
-        this.emitError({ code: "KICKED", message: "You were removed from the room by the owner." });
-      } else if (payload?.reason === "server-restart") {
-        // Le serveur redemarre (deploiement). L'etat des rooms etant en
-        // memoire, il ne reviendra pas — mais c'est temporaire et sans rapport
-        // avec une action d'un joueur. On le dit, sinon l'utilisateur croit a
-        // un bug de l'app ou a une exclusion.
-        this.emitError({
-          code: "ROOM_NOT_FOUND",
-          message: "The rooms server is restarting. Create the room again in a moment.",
-        });
-      } else {
-        this.emitError({ code: "ROOM_NOT_FOUND", message: "The room was closed." });
-      }
-      this.roomId = null;
-      this.memberId = null;
-      this.memberToken = null;
-      this.playerState.clear();
-      this.emitRoom(null);
-      this.socket?.disconnect();
-      this.socket = null;
+      this.endRoom(ROOM_CLOSED_CODES[payload?.reason ?? ""] ?? "ROOM_CLOSED");
     });
   }
 
   leaveRoom() {
-    try {
-      if (this.socket && this.roomId && this.memberId && this.memberToken) {
-        this.isLeaving = true;
-        this.socket.emit("leave-room", {
-          roomId: this.roomId,
-          memberId: this.memberId,
-          memberToken: this.memberToken,
-        });
-        this.socket.disconnect();
-      }
-    } catch (err) {
-      log.error('[roomsClient] Error leaving room', err);
-    } finally {
-      this.socket = null;
-      this.roomId = null;
-      this.memberId = null;
-      this.memberToken = null;
-      this.playerState.clear();
-      this.emitRoom(null);
-      log.info("[roomsClient] Left room", { reason: "manual" });
-    }
+    this.send("leave-room", {});
+    this.clearRoom();
+    log.info("[roomsClient] Left room", { reason: "manual" });
   }
 
   private send(event: string, data: object) {

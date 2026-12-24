@@ -74,6 +74,7 @@ const alias = vi.hoisted(() => ({
 vi.mock("../../utils/communityDragon", () => ({
   ensureAliasMap: () => alias.load(),
   getChampionAlias: (id: number) => (id && alias.known ? "Ahri" : ""),
+  getChampionName: (id: number) => (id && alias.known ? "Ahri" : ""),
 }));
 
 import { SkinsService } from "../../services/skins.service";

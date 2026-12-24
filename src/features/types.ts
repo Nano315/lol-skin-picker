@@ -1,6 +1,7 @@
 export type Selection = {
   championId: number;
   championAlias: string;
+  championName: string;
   skinId: number;
   chromaId: number;
   locked: boolean;
@@ -82,7 +83,7 @@ export type ConnectionStatus = "unknown" | "connected" | "disconnected";
 
 // AppError structure based on backend and network errors
 export type AppError = {
-  code: string; // e.g., ROOM_NOT_FOUND, NETWORK_ERROR
+  code: string; // e.g., ROOM_NOT_FOUND, SERVER_UNREACHABLE
   message: string;
   context?: unknown;
 };

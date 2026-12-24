@@ -1,10 +1,11 @@
 import { isArray, isPlainObject } from "./jsonGuards";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 
-const aliasMap = new Map<number, string>();
+/** Alias interne ("MonkeyKing", pour les images) et nom affiche ("Wukong"). */
+const champions = new Map<number, { alias: string; name: string }>();
 
 export async function ensureAliasMap() {
-  if (aliasMap.size) return;
+  if (champions.size) return;
   const url =
     "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-summary.json";
 
@@ -25,11 +26,18 @@ export async function ensureAliasMap() {
       typeof entry.id === "number" &&
       typeof entry.alias === "string"
     ) {
-      aliasMap.set(entry.id, entry.alias);
+      champions.set(entry.id, {
+        alias: entry.alias,
+        name: typeof entry.name === "string" ? entry.name : entry.alias,
+      });
     }
   }
 }
 
 export function getChampionAlias(id: number) {
-  return aliasMap.get(id) ?? "";
+  return champions.get(id)?.alias ?? "";
+}
+
+export function getChampionName(id: number) {
+  return champions.get(id)?.name ?? "";
 }

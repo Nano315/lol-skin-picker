@@ -144,7 +144,7 @@ export function FriendCard({
               isPending &&
                 "border border-white/15 bg-white/[0.08] text-white/80",
               !isSent && !isFailed && !isRateLimited && !isPending &&
-                "border border-transparent bg-gradient-to-br from-accent-strong to-accent text-white shadow-accent-glow ring-1 ring-white/20 hover:shadow-accent-glow-strong"
+                "border border-transparent bg-accent-cta text-white shadow-accent-glow ring-1 ring-white/20 hover:shadow-accent-glow-strong"
             )}
           >
             {buttonIcon}

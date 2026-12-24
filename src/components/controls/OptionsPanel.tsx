@@ -103,13 +103,13 @@ export default function OptionsPanel({
         </Row>
 
         <Row
-          label="Auto roll on champion lock"
-          description="Trigger a reroll automatically when you lock in a champion."
+          label="Auto-roll"
+          description="Picks a random skin as soon as you lock in your champion."
         >
           <Toggle
             checked={autoRoll}
             onChange={onAutoRollChange}
-            aria-label="Auto roll on champion lock"
+            aria-label="Auto-roll"
           />
         </Row>
 
@@ -125,13 +125,13 @@ export default function OptionsPanel({
         </Row>
 
         <Row
-          label="Auto roll ward skin"
-          description="Randomize your ward skin in the background each time you lock a champion."
+          label="Auto-roll ward skin"
+          description="Also changes your ward skin each time you lock in a champion."
         >
           <Toggle
             checked={wardAutoRoll}
             onChange={onWardAutoRollChange}
-            aria-label="Auto roll ward skin"
+            aria-label="Auto-roll ward skin"
           />
         </Row>
       </Section>
@@ -206,7 +206,7 @@ function Section({
         <h3
           className={cn(
             "text-xs font-bold uppercase tracking-[0.2em]",
-            "text-accent"
+            "text-accent-light"
           )}
         >
           {title}
@@ -231,7 +231,7 @@ function Row({
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-sm font-semibold text-white">{label}</span>
         {description && (
-          <span className="text-xs leading-relaxed text-white/50">
+          <span className="text-xs leading-relaxed text-white/55">
             {description}
           </span>
         )}

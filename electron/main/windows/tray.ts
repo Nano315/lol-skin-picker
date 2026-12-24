@@ -33,7 +33,6 @@ let listenersRegistered = false;
 // de s'abonner aux broadcasts.
 export type UpdateStatus =
   | "idle"
-  | "checking"
   | "available"
   | "downloading"
   | "downloaded"
@@ -330,9 +329,8 @@ export async function downloadUpdate(): Promise<void> {
 }
 
 /**
- * Quit + install. Appele depuis la pastille quand l'utilisateur clique
- * "Installer maintenant" alors qu'un update est deja telecharge. Equivalent
- * du bouton "Install and Restart" du dialog tray.
+ * Quit + install : "Restart to update", dans la pastille comme dans le dialog
+ * tray, une fois l'update telecharge.
  */
 export function installUpdate(): void {
   const au = getAutoUpdater();
@@ -355,7 +353,7 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
   const trayIcon = nativeImage.createFromPath(iconPath);
   tray = new Tray(trayIcon);
   tray.setToolTip(
-    `LoL Skin Picker — v${app.getVersion()} (${channelLabel()})`,
+    `Skin Picker — v${app.getVersion()} (${channelLabel()})`,
   );
 
   // `isFocused()` n'est PAS exploitable ici : ouvrir le menu du tray (ou
@@ -402,7 +400,7 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
     if (!au) {
       showDialog(getWin, {
         type: "info",
-        title: "LoL Skin Picker",
+        title: "Skin Picker",
         message: app.isPackaged
           ? "Auto-update unavailable."
           : "Updates unavailable in dev",
@@ -415,7 +413,7 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
     if (downloadInProgress) {
       showDialog(getWin, {
         type: "info",
-        title: "LoL Skin Picker",
+        title: "Skin Picker",
         message: "An update is already downloading",
         detail: "Please wait for the current download to finish.",
       });
@@ -423,6 +421,7 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
     }
 
     manualCheckInFlight = true;
+    let downloading = false;
     logger.info(`[Updater] Manual check requested (channel=${updaterChannel})`);
 
     // Pointe sur la derniere prerelease beta avant de lancer le check.
@@ -501,7 +500,7 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
       if (outcome.kind === "not-available") {
         await showDialog(getWin, {
           type: "info",
-          title: "LoL Skin Picker",
+          title: "Skin Picker",
           message: "You're up to date",
           detail: `Current version: ${current}\nChannel: ${channelLabel()}`,
           buttons: ["OK"],
@@ -512,12 +511,12 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
       const latest = outcome.info.version;
       const { response } = await showDialog(getWin, {
         type: "question",
-        title: "LoL Skin Picker",
+        title: "Skin Picker",
         message: "Update available",
         detail:
           `A new ${channelLabel()} version is available.\n\n` +
           `Current: ${current}\nNew: ${latest}\n\n` +
-          `Download and install it now?`,
+          `Download it now?`,
         buttons: ["Download", "Later"],
         defaultId: 0,
         cancelId: 1,
@@ -529,6 +528,7 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
       }
 
       downloadInProgress = true;
+      downloading = true;
       // La suite se joue via le handler "update-downloaded" qui proposera
       // l'installation quand le download sera fini.
       await au.downloadUpdate();
@@ -536,7 +536,12 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
       const message = err instanceof Error ? err.message : String(err);
       logger.error(`[Updater] Manual check failed: ${message}`);
       downloadInProgress = false;
-      dialog.showErrorBox("Update error", message);
+      await showDialog(getWin, {
+        type: "error",
+        title: "Skin Picker",
+        message: downloading ? "Update failed" : "Couldn't check for updates",
+        detail: "Check your internet connection, then try again.",
+      });
     } finally {
       manualCheckInFlight = false;
     }
@@ -582,9 +587,8 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
 /** Premiere fermeture par la croix : dire que l'app tourne encore, et comment la quitter. */
 export function showTrayHint(): void {
   tray?.displayBalloon({
-    title: "LoL Skin Picker",
-    content:
-      "Skin Picker is still running here. Right-click, then Quit, to close it.",
+    title: "Skin Picker",
+    content: "Still running here. Right-click, then Quit, to close it.",
   });
 }
 
@@ -623,12 +627,11 @@ export function updaterHooks(getWin: () => Electron.BrowserWindow | null) {
     errorMessage: null,
   });
 
-  au.on("checking-for-update", () => {
-    setUpdateState({ status: "checking" });
-  });
-
+  // Pas d'etat pour une verification en cours ou ratee (hors ligne) : la pastille
+  // d'une version deja annoncee disparaissait toutes les 15 minutes.
   au.on("error", (err: Error) => {
     logger.error(`[Updater] Error: ${err?.message ?? err}`);
+    if (!downloadInProgress) return;
     downloadInProgress = false;
     setUpdateState({
       status: "error",
@@ -658,6 +661,16 @@ export function updaterHooks(getWin: () => Electron.BrowserWindow | null) {
         `[Updater] Ignoring cross-channel release v${info.version} (current channel "${updaterChannel}")`,
       );
       setUpdateState({ status: "not-available", newVersion: null });
+      return;
+    }
+
+    // Une verification periodique ne ramene pas a "Download" une version en
+    // cours de telechargement ou deja prete.
+    if (
+      downloadInProgress ||
+      (currentUpdateState.status === "downloaded" &&
+        currentUpdateState.newVersion === info.version)
+    ) {
       return;
     }
 
@@ -703,7 +716,7 @@ export function updaterHooks(getWin: () => Electron.BrowserWindow | null) {
       channel: updaterChannel,
     });
 
-    // Le dialog OS "Install and Restart" ne s'affiche QUE si l'utilisateur
+    // Le dialog OS "Restart to update" ne s'affiche QUE si l'utilisateur
     // a declenche le download via le tray (manualCheckInFlight=true).
     // Si le download vient de la pastille in-app, on laisse le composant
     // gerer l'install via son propre bouton — sinon double UX (dialog OS
@@ -717,13 +730,13 @@ export function updaterHooks(getWin: () => Electron.BrowserWindow | null) {
 
     const { response } = await showDialog(getWin, {
       type: "question",
-      title: "LoL Skin Picker",
+      title: "Skin Picker",
       message: "Update ready to install",
       detail:
         `Version ${info.version} has been downloaded (${channelLabel()} channel).\n\n` +
-        `"Install and Restart" applies it now.\n` +
+        `"Restart to update" applies it now.\n` +
         `"Later" keeps you on the current version — the update will be applied when you quit the app.`,
-      buttons: ["Install and Restart", "Later"],
+      buttons: ["Restart to update", "Later"],
       defaultId: 0,
       cancelId: 1,
     });

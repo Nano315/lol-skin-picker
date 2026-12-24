@@ -15,6 +15,7 @@ vi.mock('../api', () => ({
 const mockInitialSelection: Selection = {
   championId: 1,
   championAlias: 'Annie',
+  championName: 'Annie',
   skinId: 1001,
   chromaId: 0,
   locked: false,

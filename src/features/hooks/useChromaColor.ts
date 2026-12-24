@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import type { Selection } from "../types";
 import { computeChromaColor } from "../chromaColor";
 
-export function useChromaColor(selection: Selection) {
+export function useChromaColor(
+  selection: Pick<Selection, "championId" | "skinId" | "chromaId">
+) {
   const [chromaColor, setChromaColor] = useState<string | null>(null);
 
   useEffect(() => {

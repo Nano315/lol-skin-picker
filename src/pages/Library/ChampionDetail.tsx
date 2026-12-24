@@ -128,7 +128,7 @@ export function ChampionDetail({ champion, onExclusionsChange }: Props) {
             <SkinSkeleton />
           ) : skins.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-              <p className="m-0 text-sm text-white/50">
+              <p className="m-0 text-sm text-white/55">
                 No skins owned for this champion.
               </p>
             </div>
@@ -191,7 +191,7 @@ function ChampionHeader({
 
       <div className="relative z-10 flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-strong">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-light">
             Library
           </span>
           <h2 className="m-0 text-2xl font-bold text-white sm:text-3xl">
@@ -306,7 +306,7 @@ function SkinRow({
             <button
               type="button"
               onClick={() => setChromasOpen((o) => !o)}
-              className="mt-0.5 inline-flex items-center gap-1 self-start text-[11px] font-medium text-white/50 transition-colors hover:text-white/80"
+              className="mt-0.5 inline-flex items-center gap-1 self-start text-[11px] font-medium text-white/55 transition-colors hover:text-white/80"
             >
               {chromasOpen ? (
                 <ChevronUp className="h-3 w-3" aria-hidden />
@@ -317,7 +317,7 @@ function SkinRow({
               {skin.chromas.length > 1 ? "s" : ""}
             </button>
           ) : (
-            <span className="text-[11px] font-medium uppercase tracking-wider text-white/50">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-white/55">
               No chroma
             </span>
           )}
@@ -391,7 +391,7 @@ function ChromaChip({
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-150",
         excluded
-          ? "border-white/[0.06] bg-white/[0.01] text-white/30 line-through hover:border-white/15 hover:text-white/50"
+          ? "border-white/[0.06] bg-white/[0.01] text-white/55 line-through hover:border-white/15 hover:text-white/70"
           : "border-accent/30 bg-accent/10 text-white hover:border-accent/50"
       )}
       aria-pressed={!excluded}
@@ -421,7 +421,7 @@ function ChromaBulkButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-white/[0.08] bg-transparent px-2.5 py-1 text-xs font-medium text-white/50 transition-colors duration-150 hover:border-white/20 hover:text-white"
+      className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-white/[0.08] bg-transparent px-2.5 py-1 text-xs font-medium text-white/55 transition-colors duration-150 hover:border-white/20 hover:text-white"
     >
       {label}
     </button>

@@ -137,16 +137,16 @@ describe("WardsService", () => {
       expect(service.getEnabled()).toBe(true);
     });
 
-    it("defaults to true when the key is missing", async () => {
+    it("stays off when the player never turned it on", async () => {
       loadSettingsMock.mockResolvedValue({});
       await service.initFromSettings();
-      expect(service.getEnabled()).toBe(true);
+      expect(service.getEnabled()).toBe(false);
     });
 
-    it("defaults to true when loadSettings throws", async () => {
+    it("stays off when loadSettings throws", async () => {
       loadSettingsMock.mockRejectedValue(new Error("io"));
       await service.initFromSettings();
-      expect(service.getEnabled()).toBe(true);
+      expect(service.getEnabled()).toBe(false);
     });
   });
 

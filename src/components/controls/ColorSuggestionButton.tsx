@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import type { GroupSkinOption, ColorSynergy } from "@/features/roomsClient";
+import { colorName } from "@/features/utils/colorName";
 
 type SuggestionStatus = "idle" | "pending" | "success" | "error";
 
@@ -13,7 +14,7 @@ type ColorSuggestionButtonProps = {
 };
 
 /**
- * Animated color orb used by the commander strip. Status transitions are
+ * Animated color orb used by the suggestion strip. Status transitions are
  * driven by framer-motion variants so the CSS-module animations can retire.
  *
  * - idle: resting orb, slight hover scale
@@ -65,6 +66,7 @@ export function ColorSuggestionButton({
   const reduced = useReducedMotion();
   const [status, setStatus] = useState<SuggestionStatus>("idle");
   const isPending = status === "pending";
+  const label = `Suggest ${colorName(synergy.color)} (${synergy.members.length} of ${totalMembers} players)`;
 
   const handleSuggest = async () => {
     if (isPending || disabled) return;
@@ -110,10 +112,10 @@ export function ColorSuggestionButton({
         } as React.CSSProperties
       }
       className="relative h-8 w-8 rounded-full border-2 border-white/10 transition-[filter] disabled:pointer-events-none disabled:opacity-50 disabled:grayscale"
-      title={`Click to suggest this color to the owner (${synergy.members.length}/${totalMembers} players)`}
+      title={label}
       onClick={handleSuggest}
       disabled={disabled || isPending}
-      aria-label={`Suggest ${synergy.color} color`}
+      aria-label={label}
     />
   );
 }

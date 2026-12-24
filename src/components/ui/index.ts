@@ -14,6 +14,7 @@ export { default as GradientText } from "./GradientText";
 export { default as Reveal } from "./Reveal";
 export { default as CardHeader } from "./CardHeader";
 export { default as Toggle } from "./Toggle";
+export { default as Modal } from "./Modal";
 export {
   default as Button,
   type ButtonProps,

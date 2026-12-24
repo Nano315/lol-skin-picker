@@ -3,7 +3,8 @@ import { api } from "@/features/api";
 import { roomsClient, type RoomState } from "@/features/roomsClient";
 import { useRoomSelection } from "@/features/hooks/useRoomSelection";
 import { useToast } from "@/features/hooks/useToast";
-import { displayName } from "@/features/utils/displayText";
+import { colorName } from "@/features/utils/colorName";
+import { displayName, displaySkinLineName } from "@/features/utils/displayText";
 
 /**
  * Garde le joueur synchronise avec sa room, quelle que soit la page : envoie sa
@@ -36,13 +37,15 @@ export function RoomSyncConnector() {
         }
 
         const mine = !!combo.sourceMemberId && combo.sourceMemberId === selfId;
+        const theme =
+          combo.type === "skinLine"
+            ? displaySkinLineName(combo.skinLineName)
+            : colorName(combo.color ?? "");
         showToast({
           type: mine ? "success" : "info",
           message: mine
-            ? "Your suggestion was accepted!"
-            : combo.type === "skinLine"
-              ? `Team syncing on ${combo.skinLineName ?? "skin line"}!`
-              : "Team syncing on color!",
+            ? `Your suggestion was accepted. Team theme: ${theme}`
+            : `Team theme: ${theme}`,
           duration: 3000,
         });
       }),

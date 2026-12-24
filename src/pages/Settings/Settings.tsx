@@ -4,15 +4,14 @@ import {
   Bell,
   ChevronDown,
   Compass,
+  ExternalLink,
   FolderOpen,
   ShieldCheck,
   Sparkles,
-  Info,
   SlidersHorizontal,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import OptionsPanel from "@/components/controls/OptionsPanel";
-import ContactButton from "@/components/ContactButton";
 import {
   GlassCard,
   Reveal,
@@ -33,6 +32,8 @@ import { useConnection } from "@/features/hooks/useConnection";
 import { useGameflow } from "@/features/hooks/useGameflow";
 import { api, companionApi } from "@/features/api";
 import { cn } from "@/lib/utils";
+
+const REPO_URL = "https://github.com/Nano315/lol-skin-picker";
 
 export default function Settings() {
   const { status, iconId } = useConnection();
@@ -176,13 +177,13 @@ export default function Settings() {
                 <div className="flex flex-col">
                   <SettingRow
                     label="Position"
-                    description="Side of the screen where the floating match controls sit."
+                    description="Side of the window where the floating lock sits."
                   >
                     <SidePicker side={widgetSide} onChange={setWidgetSide} />
                   </SettingRow>
 
                   <SettingRow
-                    label="Draft companion"
+                    label="Companion window"
                     description="Opens a small window beside the League client during champion select. Made for single-monitor setups."
                   >
                     <Toggle
@@ -195,13 +196,13 @@ export default function Settings() {
                         setCompanionEnabled(v);
                         void companionApi.setEnabled(v).catch(() => {});
                       }}
-                      aria-label="Draft companion"
+                      aria-label="Companion window"
                     />
                   </SettingRow>
 
                   <SettingRow
-                    label="Draft shortcuts"
-                    description="Alt+R, Alt+S and Alt+C reroll without leaving the client. Registered only while the companion is open."
+                    label="Companion shortcuts"
+                    description="Alt+R, Alt+S and Alt+C reroll without leaving the client. Only while the companion window is open."
                   >
                     <Toggle
                       checked={companionHotkeys}
@@ -209,7 +210,7 @@ export default function Settings() {
                         setCompanionHotkeys(v);
                         void companionApi.setHotkeysEnabled(v).catch(() => {});
                       }}
-                      aria-label="Draft shortcuts"
+                      aria-label="Companion shortcuts"
                       disabled={!companionEnabled}
                     />
                   </SettingRow>
@@ -262,7 +263,7 @@ export default function Settings() {
                 <div className="flex flex-col">
                   <SettingRow
                     label="Enable telemetry"
-                    description="Help improve SkinPicker by sharing anonymous usage data."
+                    description="Help improve Skin Picker by sharing anonymous usage data."
                   >
                     <Toggle
                       checked={telemetryEnabled}
@@ -291,7 +292,7 @@ export default function Settings() {
                 <div className="flex flex-col">
                   <SettingRow
                     label="Replay tour"
-                    description="Show the 3-step welcome flow again at the next render."
+                    description="Show the 3-step welcome tour again."
                   >
                     <Button
                       variant="secondary"
@@ -343,9 +344,16 @@ export default function Settings() {
 
                   <SettingRow
                     label="Contact & feedback"
-                    description="Found a bug or have a suggestion? Feel free to reach out."
+                    description="Found a bug or have a suggestion? Tell us on GitHub."
                   >
-                    <ContactButton />
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => api.openExternal(`${REPO_URL}/issues`)}
+                      icon={<ExternalLink className="h-3.5 w-3.5" aria-hidden />}
+                    >
+                      Open GitHub
+                    </Button>
                   </SettingRow>
                 </div>
               </GlassCard>
@@ -363,23 +371,27 @@ export default function Settings() {
                   }
                   trailing={<VersionPill>v{__APP_VERSION__}</VersionPill>}
                 />
-                <div className="flex flex-col gap-2">
-                  <p className="m-0 flex items-center gap-2 text-sm leading-relaxed text-white/70">
-                    <Info className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
-                    Crafted to make skin selection smoother and more delightful.
-                    Not affiliated with DPM.lol.
-                  </p>
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="m-0 text-sm text-white/70">
+                      Free and open source, MIT license.
+                    </p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => api.openExternal(REPO_URL)}
+                      icon={<ExternalLink className="h-3.5 w-3.5" aria-hidden />}
+                    >
+                      Source code
+                    </Button>
+                  </div>
                   {/* Disclaimer requis par les General Policies Riot (texte imposé, ne pas reformuler) */}
-                  <p className="m-0 pl-5 text-xs leading-relaxed text-muted">
+                  <p className="m-0 text-xs leading-relaxed text-muted">
                     Skin Picker isn&apos;t endorsed by Riot Games and
                     doesn&apos;t reflect the views or opinions of Riot Games or
                     anyone officially involved in producing or managing Riot
                     Games properties. Riot Games, and all associated properties
                     are trademarks or registered trademarks of Riot Games, Inc.
-                  </p>
-                  <p className="m-0 pl-5 text-xs text-muted">
-                    © {new Date().getFullYear()} Skin Picker. All rights
-                    reserved.
                   </p>
                 </div>
               </GlassCard>
@@ -407,7 +419,7 @@ function SettingRow({
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-sm font-semibold text-white">{label}</span>
         {description && (
-          <span className="text-xs leading-relaxed text-white/50">
+          <span className="text-xs leading-relaxed text-white/55">
             {description}
           </span>
         )}
@@ -496,7 +508,7 @@ function TelemetryDetails() {
         <div>
           <p className="m-0 mb-1 font-semibold text-white/80">Events we send</p>
           <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-            <li>Feature usage — rerolls, rooms (with squad size), priorities, skinergy matches</li>
+            <li>Feature usage — rerolls, rooms (with the number of players), exclusions, team themes</li>
             <li>Settings you toggle (auto-roll, performance mode, ward auto-roll…)</li>
             <li>App lifecycle — launch, screen views, updates applied</li>
             <li>League client connect / disconnect (no game data)</li>
@@ -512,8 +524,8 @@ function TelemetryDetails() {
             <li>A random per-install identifier (no link to your Riot account)</li>
           </ul>
         </div>
-        <p className="m-0 text-accent-strong">
-          <strong className="text-accent">Never collected:</strong> summoner
+        <p className="m-0 text-accent-light">
+          <strong>Never collected:</strong> summoner
           name, Riot account, owned or selected skins, match or rank data, IP
           address.
         </p>

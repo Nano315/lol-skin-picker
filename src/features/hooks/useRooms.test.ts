@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { useRooms } from './useRooms';
 import { roomsClient, type RoomState } from '../roomsClient';
+import { presenceStore } from '../presence/presenceStore';
 import { vi } from 'vitest';
 
 // Mock the roomsClient module
@@ -41,7 +42,7 @@ describe('useRooms', () => {
     expect(result.current.room).toBeNull();
     expect(result.current.joined).toBe(false);
     expect(result.current.error).toBeNull();
-    expect(result.current.isLoading).toBe(false);
+    expect(result.current.pending).toBeNull();
   });
 
   it('should call roomsClient.createRoom and update loading state', async () => {
@@ -58,7 +59,7 @@ describe('useRooms', () => {
     vi.mocked(roomsClient.createRoom).mockResolvedValue({ room: newRoomState });
 
     // Check initial state
-    expect(result.current.isLoading).toBe(false);
+    expect(result.current.pending).toBeNull();
 
     await act(async () => {
         await result.current.create('TestPlayer');
@@ -66,7 +67,7 @@ describe('useRooms', () => {
 
     // Check final state and mock calls
     expect(roomsClient.createRoom).toHaveBeenCalledWith('TestPlayer');
-    expect(result.current.isLoading).toBe(false);
+    expect(result.current.pending).toBeNull();
 
     // Now, simulate the server sending a room update
     act(() => {
@@ -86,14 +87,14 @@ describe('useRooms', () => {
     const { result } = renderHook(() => useRooms());
     vi.mocked(roomsClient.joinRoom).mockResolvedValue({ room: newRoomState });
 
-    expect(result.current.isLoading).toBe(false);
+    expect(result.current.pending).toBeNull();
 
     await act(async () => {
         await result.current.join('CODE12', 'TestPlayer');
     });
 
     expect(roomsClient.joinRoom).toHaveBeenCalledWith('CODE12', 'TestPlayer');
-    expect(result.current.isLoading).toBe(false);
+    expect(result.current.pending).toBeNull();
 
     const updatedRoomState = { id: 'room-456', code: 'CODE12', members: [], ownerId: 'owner-2' };
     act(() => {
@@ -101,6 +102,23 @@ describe('useRooms', () => {
     });
 
     expect(result.current.room).toEqual(updatedRoomState);
+  });
+
+  it('offers a retry only when retrying can work, and forgets the outage once the server is back', async () => {
+    const { result } = renderHook(() => useRooms());
+    const joinWith = (code: string) => {
+      vi.mocked(roomsClient.joinRoom).mockRejectedValue({ code, message: '' });
+      return act(async () => { await result.current.join('CODE1234', 'Me'); });
+    };
+
+    await joinWith('ROOM_NOT_FOUND');
+    expect(result.current.error?.code).toBe('ROOM_NOT_FOUND');
+    expect(result.current.canRetry).toBe(false);
+
+    await joinWith('SERVER_UNREACHABLE');
+    expect(result.current.canRetry).toBe(true);
+    act(() => presenceStore.setConnectionStatus('connected'));
+    expect(result.current.error).toBeNull();
   });
 
   it('should cleanup subscriptions on unmount', () => {
