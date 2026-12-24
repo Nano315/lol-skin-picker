@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { toUrlId, tryUrlId, encodeSegment } from "../../utils/urlSafety";
+import {
+  toUrlId,
+  tryUrlId,
+  encodeSegment,
+  isAllowedExternalUrl,
+} from "../../utils/urlSafety";
 
 /**
  * Vague 3 de l'audit : les identifiants interpoles dans les URLs LCU
@@ -105,5 +110,11 @@ describe("urlSafety — non-regression vague 3", () => {
       expect(() => encodeSegment(42)).toThrow();
       expect(() => encodeSegment(null)).toThrow();
     });
+  });
+
+  it("n'ouvre que les sites de la liste, en HTTPS", () => {
+    expect(isAllowedExternalUrl("https://skinpicker.app/safety")).toBe(true);
+    expect(isAllowedExternalUrl("http://skinpicker.app/safety")).toBe(false);
+    expect(isAllowedExternalUrl("https://skinpicker.app.evil.com/")).toBe(false);
   });
 });

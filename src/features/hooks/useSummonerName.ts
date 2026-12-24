@@ -1,46 +1,30 @@
-// src/features/hooks/useSummonerName.ts
 import { useEffect, useState } from "react";
 import { api } from "../api";
 
+/** Dernier pseudo connu : revenir sur Premade ne doit pas repasser par "League is starting". */
+let last = "";
+
+/** Pseudo du joueur, vide tant que LoL ne l'a pas donne. */
 export function useSummonerName(status: string) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(last);
 
   useEffect(() => {
     let cancelled = false;
+    const update = (value?: string) => {
+      if (cancelled) return;
+      last = (value ?? "").trim();
+      setName(last);
+    };
 
-    // Si on n’est pas connecte → reset du nom et pas d’abonnement
     if (status !== "connected") {
-      setName("");
+      update();
       return;
     }
-
-    // 1) on recupere la valeur actuelle (si SkinsService l’a deja)
-    async function init() {
-      try {
-        const raw = await api.getSummonerName();
-        if (!cancelled) {
-          setName((raw ?? "").trim());
-        }
-      } catch {
-        if (!cancelled) {
-          setName("");
-        }
-      }
-    }
-    void init();
-
-    // 2) on s’abonne aux futurs changements pousses par le main
-    const unsub =
-      api.onSummonerName &&
-      api.onSummonerName((n) => {
-        if (!cancelled) {
-          setName((n ?? "").trim());
-        }
-      });
-
+    api.getSummonerName().then(update, () => update());
+    const off = api.onSummonerName(update);
     return () => {
       cancelled = true;
-      if (unsub) unsub();
+      off();
     };
   }, [status]);
 

@@ -40,14 +40,15 @@ import { AnimatePresence } from "framer-motion";
 import {
   Copy,
   LogOut,
+  PlugZap,
   Plus,
   KeyRound,
   Sparkles,
   UserMinus,
   UserPlus,
-  WifiOff,
 } from "lucide-react";
 import { EmptyState } from "@/components/empty/EmptyState";
+import { LeagueClosed } from "@/components/empty/LeagueClosed";
 import { cn } from "@/lib/utils";
 
 /** Assez opaque pour que rien du decor ne passe sous le texte. */
@@ -201,35 +202,25 @@ export function PremadePage() {
   /* ===================== VUE "PAS ENCORE DANS UNE ROOM" ===================== */
 
   if (!joined || !room) {
-    // LoL must be running for any room action to do anything (we need a
-    // summonerName for create/join, and the friends presence list comes from
-    // the LCU). Replacing the disabled-buttons soup with a focused
-    // EmptyState makes the *why* explicit: nothing's broken, the client just
-    // isn't here yet.
+    // Une room a besoin du pseudo, que seul LoL donne.
     if (!canUseRooms) {
       return (
         <div className="app">
-          <Header status={status} phase={phase} iconId={iconId} />
-          <main className="relative flex flex-col items-center px-4 pb-12 pt-7">
-            <div className="mx-auto w-full max-w-[720px] px-2 sm:px-4">
+          <Header status={status} iconId={iconId} />
+          <main className="mx-auto w-full max-w-[1200px] pb-3 pt-4">
+            {isConnected ? (
               <EmptyState
-                icon={<WifiOff className="h-6 w-6" aria-hidden />}
-                eyebrow="Premade"
+                icon={<PlugZap className="h-6 w-6" aria-hidden />}
                 title={
                   <>
-                    Launch <GradientText>League</GradientText> to play with
-                    friends
+                    League is <GradientText>starting</GradientText>
                   </>
                 }
-                description="Rooms need your summoner name from the client. Open League, then create a room or join one."
-                status={{
-                  label: !isConnected
-                    ? "Client not detected"
-                    : "Loading your identity…",
-                  tone: !isConnected ? "warning" : "info",
-                }}
+                description="Rooms open as soon as it gives us your summoner name."
               />
-            </div>
+            ) : (
+              <LeagueClosed next="Then create a room, or join a friend's." />
+            )}
           </main>
         </div>
       );
@@ -237,7 +228,7 @@ export function PremadePage() {
 
     return (
       <div className="app">
-        <Header status={status} phase={phase} iconId={iconId} />
+        <Header status={status} iconId={iconId} />
         <main className="relative flex flex-col items-center px-4 pb-12 pt-7">
           <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-2 sm:px-4">
             <ConnectionStatusIndicator
@@ -397,7 +388,7 @@ export function PremadePage() {
 
   return (
     <div className="app">
-      <Header status={status} phase={phase} iconId={iconId} />
+      <Header status={status} iconId={iconId} />
       <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-2.5 py-3">
         <ConnectionStatusIndicator
           error={error}

@@ -1,57 +1,45 @@
-// src/features/hooks/useConnection.ts
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { api } from "../api";
 
-type ConnectionStatus = "unknown" | "connected" | "disconnected";
+type Connection = {
+  status: "unknown" | "connected" | "disconnected";
+  iconId: number | null;
+};
+
+/** Dernier etat connu : changer d'onglet ne doit pas faire clignoter "League closed". */
+let last: Connection = { status: "unknown", iconId: null };
+const listeners = new Set<() => void>();
+let off: (() => void) | undefined;
+
+const update = (next: Partial<Connection>) => {
+  last = { ...last, ...next };
+  for (const listener of listeners) listener();
+};
+const setStatus = (status: string) =>
+  update({ status: status === "connected" ? "connected" : "disconnected" });
+const setIcon = (iconId: number | null) => {
+  if (typeof iconId === "number") update({ iconId });
+};
+
+/** Un seul abonnement au main process, partage par tous les composants. */
+function subscribe(listener: () => void) {
+  if (listeners.size === 0) {
+    api.getStatus().then(setStatus, () => setStatus("disconnected"));
+    api.getSummonerIcon().then(setIcon, () => {});
+    const offStatus = api.onStatus(setStatus);
+    const offIcon = api.onSummonerIcon(setIcon);
+    off = () => {
+      offStatus();
+      offIcon();
+    };
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) off?.();
+  };
+}
 
 export function useConnection() {
-  const [status, setStatus] = useState<ConnectionStatus>("unknown");
-  const [iconId, setIconId] = useState<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    let unsubStatus: (() => void) | null = null;
-    let unsubIcon: (() => void) | null = null;
-
-    async function init() {
-      try {
-        // 1) etat initial
-        const [initialStatus, initialIcon] = await Promise.all([
-          api.getStatus(),
-          api.getSummonerIcon().catch(() => null),
-        ]);
-
-        if (cancelled) return;
-
-        setStatus(initialStatus === "connected" ? "connected" : "disconnected");
-
-        if (typeof initialIcon === "number") {
-          setIconId(initialIcon);
-        }
-      } catch {
-        if (!cancelled) {
-          setStatus("disconnected");
-        }
-      }
-
-      // 2) abonnement aux updates temps reel
-      unsubStatus = api.onStatus((next) => {
-        setStatus(next === "connected" ? "connected" : "disconnected");
-      });
-
-      unsubIcon = api.onSummonerIcon((id) => {
-        setIconId(id);
-      });
-    }
-
-    void init();
-
-    return () => {
-      cancelled = true;
-      unsubStatus?.();
-      unsubIcon?.();
-    };
-  }, []);
-
-  return { status, iconId };
+  return useSyncExternalStore(subscribe, () => last);
 }

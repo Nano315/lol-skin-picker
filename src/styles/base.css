@@ -115,6 +115,12 @@ body {
   }
 }
 
+/* Low-spec : aucune boucle decorative. Les roues d'attente continuent de
+   tourner, sinon l'app parait figee. */
+body.low-spec [class*="animate-"]:not([class*="animate-spin"]) {
+  animation: none !important;
+}
+
 /* Low-spec mode: disable expensive GPU effects */
 body.low-spec [class*="backdrop-blur"],
 body.low-spec .glass {

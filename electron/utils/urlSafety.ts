@@ -104,6 +104,7 @@ export const ALLOWED_EXTERNAL_HOSTS = new Set<string>([
   "www.aptabase.com",
   "riotgames.com",
   "www.riotgames.com",
+  "skinpicker.app",
 ]);
 
 /**

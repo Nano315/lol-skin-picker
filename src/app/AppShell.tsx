@@ -1,3 +1,4 @@
+import { AnimatePresence } from "framer-motion";
 import { RouterProvider } from "react-router-dom";
 import { router } from "./routes";
 import { useSyncPrefsWithBackend } from "@/features/hooks/useSyncPrefsWithBackend";
@@ -10,9 +11,7 @@ import { MatchLockBridge } from "@/features/matchLock/MatchLockBridge";
 import { CompanionBridgeConnector } from "./CompanionBridgeConnector";
 import { OwnedOptionsConnector } from "./OwnedOptionsConnector";
 import { RoomSyncConnector } from "./RoomSyncConnector";
-import { TelemetryConsentModal } from "@/components/TelemetryConsentModal";
 import { WelcomeFlow } from "@/components/onboarding/WelcomeFlow";
-import { useTelemetryConsent } from "@/features/hooks/useTelemetryConsent";
 import { useOnboarding } from "@/features/onboarding/useOnboarding";
 import { useConnection } from "@/features/hooks/useConnection";
 import { trackAppLaunch } from "@/features/analytics/tracker";
@@ -24,7 +23,6 @@ export default function AppShell() {
   useSyncPrefsWithBackend();
   const { read } = usePrefs();
   const { state: onboarding, hydrated, markCompleted } = useOnboarding();
-  const { setConsent } = useTelemetryConsent();
   const { status: lcuStatus } = useConnection();
 
   // Track app launch
@@ -32,18 +30,11 @@ export default function AppShell() {
     trackAppLaunch();
   }, []);
 
-  // Pre-warm caches that the Solo standby carousel depends on. Both IPCs
-  // are server-side cached (5min TTL on champion library); we just want to
-  // trigger the LCU fetch as soon as the client is up so by the time the
-  // user lands on Solo the data is already in memory and the carousel
-  // doesn't have to wait for the first IPC roundtrip to render. Pre-fix,
-  // the first Solo visit of a session would render an empty carousel for
-  // ~300-800ms (LCU champion-library fetch), making it look like the
-  // carousel didn't "start" until the user navigated and came back.
+  // Pre-warm the champion list (cached 5 min in main) as soon as the client is
+  // up, so Solo's last picks and the Library don't wait for it.
   useEffect(() => {
     if (lcuStatus !== "connected") return;
     void window.lcu.getOwnedChampions().catch(() => {});
-    void window.lcu.getGlobalRecentHistory(10).catch(() => {});
   }, [lcuStatus]);
 
   useEffect(() => {
@@ -71,77 +62,13 @@ export default function AppShell() {
     };
   }, [read]);
 
-  // ----- Onboarding gates -----
-  // Welcome flow takes priority over the standalone consent modal.
-  // After hydration:
-  //   • welcomeCompleted=false                   → show WelcomeFlow
-  //   • welcomeCompleted=true, consentRecorded=false → show TelemetryConsentModal (skip path)
-  //   • both true                                → app as usual
-  const showWelcome = hydrated && !onboarding.welcomeCompleted;
-  const showConsentFallback =
-    hydrated && onboarding.welcomeCompleted && !onboarding.consentRecorded;
-
-  // Step 3: user explicitly finished the flow.
-  //
-  //   • First-time path  (telemetryEnabled = true | false)
-  //       setConsent() flips both `telemetryEnabled` (settings.json) AND
-  //       `consentRecorded` (onboarding.json) atomically server-side. We
-  //       then mark the welcome as completed — that single call returns the
-  //       latest full state, so the local store ends up consistent with
-  //       both flags true in one round-trip.
-  //
-  //   • Replay path      (telemetryEnabled = undefined)
-  //       The user has already responded to the consent prompt at some
-  //       point. Step 3 hides the toggle and we MUST NOT touch `setConsent`
-  //       — otherwise a misclick would silently overwrite their pref.
-  const handleWelcomeComplete = async (
-    telemetryEnabled: boolean | undefined
-  ) => {
-    if (telemetryEnabled !== undefined) {
-      await setConsent(telemetryEnabled);
-    }
-    await markCompleted("welcomeCompleted");
-  };
-
-  // Skip path: dismiss the welcome but DON'T silently grant or refuse
-  // telemetry — fall back to the existing standalone consent modal so the
-  // user still gets the explicit accept/decline prompt (regulatory).
-  const handleWelcomeSkip = async () => {
-    await markCompleted("welcomeCompleted");
-  };
-
-  // Fallback consent modal handlers. setConsent() flips consentRecorded
-  // server-side, but the renderer store needs a separate sync — markCompleted
-  // is idempotent server-side (returns cached state without rewriting) and
-  // hands back the latest full state, which closes the modal locally.
-  const handleConsentAccept = async () => {
-    await setConsent(true);
-    await markCompleted("consentRecorded");
-  };
-  const handleConsentDecline = async () => {
-    await setConsent(false);
-    await markCompleted("consentRecorded");
-  };
-
   return (
     <ToastProvider>
-      {showWelcome && (
-        <WelcomeFlow
-          onComplete={handleWelcomeComplete}
-          onSkip={handleWelcomeSkip}
-          consentAlreadyRecorded={onboarding.consentRecorded}
-        />
-      )}
-      {showConsentFallback && (
-        <TelemetryConsentModal
-          onAccept={() => {
-            void handleConsentAccept();
-          }}
-          onDecline={() => {
-            void handleConsentDecline();
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {hydrated && !onboarding.welcomeCompleted && (
+          <WelcomeFlow onDone={() => void markCompleted("welcomeCompleted")} />
+        )}
+      </AnimatePresence>
       <RoomsClientConnector />
       <IdentityConnector />
       {/* Synchro de la room. Ici et pas dans /premade : elle doit survivre a la

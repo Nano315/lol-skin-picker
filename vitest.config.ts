@@ -6,9 +6,11 @@ import { resolve } from 'path';
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: {
-      '@': resolve(__dirname, './src'),
-    },
+    alias: [
+      { find: '@', replacement: resolve(__dirname, './src') },
+      // Images de public/ : Vitest prend leur adresse pour un chemin du disque.
+      { find: /^\/(?=[\w.-]+\?url$)/, replacement: resolve(__dirname, 'public') + '/' },
+    ],
   },
   test: {
     globals: true,

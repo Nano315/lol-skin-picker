@@ -1,5 +1,10 @@
-import { useId, useRef, type ReactNode } from "react";
-import { motion, useIsPresent, useReducedMotion } from "framer-motion";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import {
+  motion,
+  PresenceContext,
+  useIsPresent,
+  useReducedMotion,
+} from "framer-motion";
 import { X } from "lucide-react";
 import { useModalA11y } from "@/features/hooks/useModalA11y";
 import { cn } from "@/lib/utils";
@@ -9,6 +14,11 @@ type ModalProps = {
   icon: ReactNode;
   /** Action sans retour : medaillon rouge au lieu de violet. */
   danger?: boolean;
+  /**
+   * Fenetre d'accueil : plus grande, et un clic a cote ne la ferme pas. Au
+   * premier lancement, ce clic sert souvent a ramener l'app devant LoL.
+   */
+  intro?: boolean;
   onClose: () => void;
   children: ReactNode;
   footer: ReactNode;
@@ -22,6 +32,7 @@ export default function Modal({
   title,
   icon,
   danger = false,
+  intro = false,
   onClose,
   children,
   footer,
@@ -32,16 +43,20 @@ export default function Modal({
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   useModalA11y(dialogRef, onClose);
+  // Un nouveau titre est un nouvel ecran : le bouton clique n'existe plus, et
+  // un lecteur d'ecran doit annoncer la suite.
+  useEffect(() => dialogRef.current?.focus({ preventScroll: true }), [title]);
 
   return (
     <>
       <motion.div
-        className="fixed inset-0 z-40 bg-black/55 backdrop-blur-sm"
+        // Sous la barre de titre : reduire ou fermer l'app reste possible.
+        className="fixed inset-x-0 bottom-0 top-8 z-40 bg-black/55 backdrop-blur-sm"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2, ease: "easeOut" }}
-        onClick={onClose}
+        onClick={intro ? undefined : onClose}
         aria-hidden
       />
 
@@ -56,7 +71,8 @@ export default function Modal({
           exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -8 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           className={cn(
-            "relative w-full max-w-sm overflow-hidden",
+            "relative w-full overflow-hidden outline-none",
+            intro ? "max-w-[560px]" : "max-w-sm",
             "rounded-3xl border border-white/[0.08] bg-white/[0.04] shadow-glass backdrop-blur-xl",
             isPresent && "pointer-events-auto"
           )}
@@ -81,7 +97,10 @@ export default function Modal({
               </span>
               <h3
                 id={titleId}
-                className="m-0 text-base font-bold tracking-tight text-white"
+                className={cn(
+                  "m-0 font-bold tracking-tight text-white",
+                  intro ? "text-xl" : "text-base"
+                )}
               >
                 {title}
               </h3>
@@ -100,9 +119,14 @@ export default function Modal({
             </button>
           </div>
 
-          <div className="px-5 py-3 text-sm leading-relaxed text-white/85">
-            {children}
-          </div>
+          {/* framer-motion attend la sortie de chaque enfant `layout`, meme
+              retire entre-temps : sans cette coupure, la fenetre fermee
+              resterait posee, invisible, et prendrait tous les clics. */}
+          <PresenceContext.Provider value={null}>
+            <div className="px-5 py-3 text-sm leading-relaxed text-white/85">
+              {children}
+            </div>
+          </PresenceContext.Provider>
 
           <div className="flex items-center gap-2.5 border-t border-white/[0.06] px-5 py-4 pb-[18px]">
             {footer}

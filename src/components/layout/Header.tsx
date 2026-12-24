@@ -29,11 +29,9 @@ const NAV_ITEMS: NavItem[] = [
 
 export default function Header({
   status,
-  phase,
   iconId,
 }: {
-  status: string;
-  phase: string;
+  status: "unknown" | "connected" | "disconnected";
   iconId: number | null;
 }) {
   const location = useLocation();
@@ -57,19 +55,11 @@ export default function Header({
     ? `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/profile-icons/${iconId}.jpg`
     : fallbackIcon;
 
-  const connectionLabel = () => {
-    if (status === "disconnected" || phase === "Unknown")
-      return "Not connected to client";
-    if (status === "checking") return "Searching for client…";
-    return status === "connected" ? "Connected to client" : status;
-  };
-
-  const dotColor =
-    status === "connected"
-      ? "bg-accent-strong"
-      : status === "checking"
-      ? "bg-amber-400"
-      : "bg-red-400";
+  const league = {
+    connected: { label: "League ready", dot: "bg-accent-strong animate-pulse-slow" },
+    unknown: { label: "Looking for League…", dot: "bg-amber-400" },
+    disconnected: { label: "League closed", dot: "bg-amber-400" },
+  }[status];
 
   return (
     <header className="sticky top-3 z-20 mx-auto mt-3 flex w-[min(1200px,calc(100%-2rem))] items-center justify-between gap-4 rounded-full border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 shadow-glass backdrop-blur-xl">
@@ -154,14 +144,8 @@ export default function Header({
         {/* La page Premade l'ecrit deja en toutes lettres. */}
         {status === "connected" && !onPremade && <SocketConnectionIndicator />}
         <div className="hidden items-center gap-2 rounded-full border border-white/[0.06] bg-white/[0.03] px-3 py-1.5 text-xs text-ink/80 sm:flex">
-          <span
-            className={cn(
-              "h-1.5 w-1.5 rounded-full",
-              dotColor,
-              status === "connected" && "animate-pulse-slow"
-            )}
-          />
-          <span className="capitalize">{connectionLabel()}</span>
+          <span className={cn("h-1.5 w-1.5 rounded-full", league.dot)} />
+          <span>{league.label}</span>
         </div>
         {iconUrl && (
           <img

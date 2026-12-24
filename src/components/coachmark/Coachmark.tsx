@@ -49,6 +49,8 @@ interface Props {
   arrowClassName?: string;
   /** Override dismiss-button label. Defaults to "Got it". */
   ctaLabel?: string;
+  /** Does what the callout suggests, without a trip to Settings. */
+  action?: { label: string; onClick: () => void };
 }
 
 const ARROW_BASE =
@@ -74,6 +76,7 @@ export function Coachmark({
   className,
   arrowClassName,
   ctaLabel = "Got it",
+  action,
 }: Props) {
   const reduced = useReducedMotion();
 
@@ -125,10 +128,15 @@ export function Coachmark({
           <p className="m-0 mt-1.5 text-xs leading-relaxed text-white/65">
             {description}
           </p>
-          <div className="mt-3 flex justify-end">
+          <div className="mt-3 flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={onDismiss}>
               {ctaLabel}
             </Button>
+            {action && (
+              <Button size="sm" onClick={action.onClick}>
+                {action.label}
+              </Button>
+            )}
           </div>
         </motion.div>
       )}

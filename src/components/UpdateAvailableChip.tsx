@@ -160,7 +160,7 @@ export default function UpdateAvailableChip() {
               "shadow-glass backdrop-blur-xl",
             )}
           >
-            {/* Top-edge highlight, comme dans TelemetryConsentModal */}
+            {/* Top-edge highlight, comme dans Modal */}
             <div
               aria-hidden
               className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"

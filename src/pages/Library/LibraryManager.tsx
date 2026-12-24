@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Header from "@/components/layout/Header";
 import { useConnection } from "@/features/hooks/useConnection";
-import { useGameflow } from "@/features/hooks/useGameflow";
 import { useOwnedChampions } from "@/features/championLibrary/useChampionLibrary";
 import { useExclusions } from "@/features/exclusions/useExclusions";
 import { Button, GradientText } from "@/components/ui";
 import { EmptyState } from "@/components/empty/EmptyState";
+import { LeagueClosed } from "@/components/empty/LeagueClosed";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, BookOpen, TriangleAlert } from "lucide-react";
+import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { ChampionList } from "./ChampionList";
 import { ChampionDetail } from "./ChampionDetail";
 
@@ -18,7 +18,6 @@ let lastSelectedChampionId: number | null = null;
 
 export default function LibraryManager() {
   const { status, iconId } = useConnection();
-  const phase = useGameflow();
   const { champions, loading, failed, refresh } = useOwnedChampions();
   const exclusions = useExclusions();
 
@@ -54,96 +53,68 @@ export default function LibraryManager() {
   const selectedChampion =
     selectedId !== null ? champions.find((c) => c.id === selectedId) ?? null : null;
 
-  const isReady = status === "connected";
-
   return (
     <div className="app">
-      <Header status={status} phase={phase} iconId={iconId} />
-      <main className="relative flex flex-col items-center px-4 pb-12 pt-7">
-        <div className="mx-auto w-full max-w-[1120px] px-2 sm:px-4">
-          {!isReady ? (
-            <div className="mx-auto max-w-[720px]">
-              <EmptyState
-                icon={<BookOpen className="h-6 w-6" aria-hidden />}
-                eyebrow="Library"
-                title={
-                  <>
-                    Connect your <GradientText>Client</GradientText>
-                  </>
-                }
-                description="Your owned champions and skins load in as soon as the League client is detected — then you can curate which skins the random pool can pick from."
-                status={{
-                  // Same as Solo — `"unknown"` means we haven't resolved
-                  // the LCU IPC yet, which is the only "still looking"
-                  // state in the union (no "checking" literal exists).
-                  label:
-                    status === "unknown"
-                      ? "Looking for the client…"
-                      : "Client not detected",
-                  tone: "warning",
-                }}
+      <Header status={status} iconId={iconId} />
+      <main className="mx-auto w-full max-w-[1200px] pb-3 pt-4">
+        {status !== "connected" ? (
+          <LeagueClosed next="Then choose which skins can come up." />
+        ) : failed && champions.length === 0 ? (
+          <EmptyState
+            icon={<TriangleAlert className="h-6 w-6" aria-hidden />}
+            title={
+              <>
+                Couldn&apos;t load your <GradientText>champions</GradientText>
+              </>
+            }
+            description="League may still be starting. We try again every few seconds."
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => void refresh()}
+                loading={loading}
+              >
+                Try again
+              </Button>
+            }
+          />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+            <div ref={listRef} className={cn(detailOpen && "max-lg:hidden")}>
+              <ChampionList
+                champions={champions}
+                exclusionsByChampion={exclusions ?? {}}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onOpen={() => setDetailOpen(true)}
+                loading={loading}
+                failed={failed}
+                onRefresh={refresh}
               />
             </div>
-          ) : failed && champions.length === 0 ? (
-            <div className="mx-auto max-w-[720px]">
-              <EmptyState
-                icon={<TriangleAlert className="h-6 w-6" aria-hidden />}
-                eyebrow="Library"
-                title={
-                  <>
-                    Couldn&apos;t load your <GradientText>champions</GradientText>
-                  </>
-                }
-                description="League may still be starting. We try again every few seconds."
-                action={
-                  <Button
-                    variant="secondary"
-                    onClick={() => void refresh()}
-                    loading={loading}
-                  >
-                    Try again
-                  </Button>
-                }
-              />
-            </div>
-          ) : (
-            <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
-              <div ref={listRef} className={cn(detailOpen && "max-lg:hidden")}>
-                <ChampionList
-                  champions={champions}
-                  exclusionsByChampion={exclusions ?? {}}
-                  selectedId={selectedId}
-                  onSelect={setSelectedId}
-                  onOpen={() => setDetailOpen(true)}
-                  loading={loading}
-                  failed={failed}
-                  onRefresh={refresh}
+            <div className={cn(!detailOpen && "max-lg:hidden")}>
+              {detailOpen && (
+                <Button
+                  autoFocus
+                  variant="secondary"
+                  size="sm"
+                  className="mb-3 lg:hidden"
+                  icon={<ArrowLeft className="h-4 w-4" aria-hidden />}
+                  onClick={backToList}
+                >
+                  Back to champions
+                </Button>
+              )}
+              {selectedChampion && exclusions && (
+                <ChampionDetail
+                  key={selectedChampion.id}
+                  champion={selectedChampion}
+                  excluded={exclusions[selectedChampion.id] ?? []}
                 />
-              </div>
-              <div className={cn(!detailOpen && "max-lg:hidden")}>
-                {detailOpen && (
-                  <Button
-                    autoFocus
-                    variant="secondary"
-                    size="sm"
-                    className="mb-3 lg:hidden"
-                    icon={<ArrowLeft className="h-4 w-4" aria-hidden />}
-                    onClick={backToList}
-                  >
-                    Back to champions
-                  </Button>
-                )}
-                {selectedChampion && exclusions && (
-                  <ChampionDetail
-                    key={selectedChampion.id}
-                    champion={selectedChampion}
-                    excluded={exclusions[selectedChampion.id] ?? []}
-                  />
-                )}
-              </div>
+              )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </main>
     </div>
   );

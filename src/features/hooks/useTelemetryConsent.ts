@@ -11,10 +11,17 @@ export function useTelemetryConsent() {
     });
   }, []);
 
+  // L'accueil et Settings montrent le meme choix, parfois en meme temps.
+  useEffect(() => {
+    const onChange = (e: Event) =>
+      setEnabled((e as CustomEvent<{ enabled: boolean }>).detail.enabled);
+    window.addEventListener("telemetry-consent-changed", onChange);
+    return () =>
+      window.removeEventListener("telemetry-consent-changed", onChange);
+  }, []);
+
   const setConsent = useCallback(async (value: boolean) => {
     await window.lcu.setTelemetryConsent(value);
-    setEnabled(value);
-    // Emit event so listeners in the renderer can react to consent changes.
     window.dispatchEvent(
       new CustomEvent("telemetry-consent-changed", { detail: { enabled: value } })
     );

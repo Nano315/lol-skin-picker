@@ -31,7 +31,7 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 ### Solo queue
 
 - **Auto-roll on lock-in** — the moment you lock a champion, Skin Picker picks a random skin and chroma from what you own and applies it via the LCU.
-- **Auto-roll ward skins** *(new, opt-in)* — when enabled in *Settings → Match & Reroll*, a random ward skin from your inventory is silently applied each time you lock a champion (never the one you already have equipped, no UI noise). Respects *Keep this skin*.
+- **Auto-roll ward skins** *(new, opt-in)* — when enabled in *Settings → Rolls*, a random ward skin from your inventory is silently applied each time you lock a champion (never the one you already have equipped, no UI noise). Respects *Keep this skin*.
 - **Manual re-roll** — *Reroll* (`Space`), *Skin only* (`S`) and *Chroma* (`C`), usable at any point in champ select.
 - **One sentence tells you where you stand** — *Rolling…*, *Applied in League*, *You only own the base skin*, or why League refused the change, with a *Try again* button.
 - **History-aware picks** — each champion keeps a rolling window of recent rolls (configurable, default 5) so the same skin doesn't come back two games in a row.
@@ -58,6 +58,8 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 
 ### Quality of life
 
+- **Short welcome** — two screens at first launch: what the app does, then *Start with Windows* and usage data. Replay them from *Settings → App*.
+- **Companion window** — with a single screen, a small window beside League can replace the main one during champ select. Turn it on in *Settings → In champion select*.
 - **Tray integration** — the close button keeps Skin Picker running in the system tray, so your next game still gets its roll. Click the tray icon or launch the app again to bring the window back; right-click → *Quit* to exit. Started with Windows, the app waits there until the League Client opens.
 - **Smart window lifecycle** — hides itself during `InProgress` (active game) and comes back afterwards without taking the focus, at the size and place you left it, across restarts too. A window you minimized or closed stays that way.
 - **Single-instance lock** — a second launch brings the existing window back instead of spawning a duplicate.
@@ -75,7 +77,7 @@ In champ select, the *Solo* tab fits without scrolling, down to a 900 × 540 win
 2. **Chromas** — the ones you own for this skin, and the buttons that exclude this chroma, or the whole skin, from future rolls.
 3. **Actions** — *Reroll*, *Skin only*, *Chroma*, *Keep this skin* and the *Auto-roll* switch.
 
-Between games, it shows your recent skins. The *Premade* tab is where you see your team, copy the invite and pick the team theme (a skin line or a color). There too, the actions stay at the bottom of the window, whatever its size.
+Between games, it says whether Skin Picker is ready and shows your last picks. The *Premade* tab is where you see your team, copy the invite and pick the team theme (a skin line or a color). There too, the actions stay at the bottom of the window, whatever its size.
 
 ---
 
@@ -183,7 +185,7 @@ Both channels install into separate `userData` folders and ship distinct icons, 
 ## Privacy & safety
 
 - All communication happens with the local LoL Client (`127.0.0.1` / LCU) or with the dedicated Skin Picker rooms server. No third parties are involved.
-- Telemetry (Aptabase) is **off by default**. The first launch asks for explicit consent; the choice can be revoked at any time from the settings panel. Exact list of collected and excluded fields is shown in *Settings → Telemetry & Analytics → What data is collected?*.
+- Telemetry (Aptabase) is **off by default**. You can turn it on in the welcome screens, and turn it off at any time in the settings. Exact list of collected and excluded fields is shown in *Settings → App → What data is collected?*.
 - Only cosmetic selection (skins and chromas) is modified on the client. Runes, summoner spells, champion selection and anything gameplay-related are never touched.
 
 ---
