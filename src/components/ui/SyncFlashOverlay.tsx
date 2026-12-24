@@ -31,7 +31,7 @@ export function SyncFlashOverlay({ color, onComplete }: SyncFlashOverlayProps) {
         opacity,
         pointerEvents: 'none',
         transition: 'opacity 0.5s ease-out',
-        zIndex: 9999,
+        zIndex: 40,
       }}
       aria-hidden="true"
     />

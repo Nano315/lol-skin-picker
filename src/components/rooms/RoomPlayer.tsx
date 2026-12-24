@@ -1,14 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { UserMinus } from "lucide-react";
 import fallbackSkin from "/fallback-skin.png?url";
-import { Button } from "@/components/ui";
+import { Button, ColorDot } from "@/components/ui";
 import { api } from "@/features/api";
 import { suggestedTheme, wornOption } from "@/features/premade/roomStatus";
 import { roomsClient, type RoomMember } from "@/features/roomsClient";
 import { championArtUrl, skinIndexOf } from "@/features/utils/championArt";
 import { colorName, solidColor } from "@/features/utils/colorName";
 import { displayName, displaySkinLineName } from "@/features/utils/displayText";
-import { ColorDot } from "./ColorDot";
 import { PlayerRow } from "./PlayerRow";
 
 type RoomPlayerProps = {
@@ -52,7 +51,7 @@ export function RoomPlayer({
         detail && player.status === "idle" ? `Last game: ${detail}` : detail
       }
       state={state}
-      className="relative min-h-12 flex-1 basis-0 gap-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] py-1 pl-28 pr-3 text-sm backdrop-blur-xl"
+      className="glass min-h-12 flex-1 basis-0 gap-3 py-1 pl-28 pr-3 text-sm shadow-none"
       style={
         worn?.auraColor
           ? { borderColor: solidColor(worn.auraColor) }
@@ -79,7 +78,7 @@ export function RoomPlayer({
       }
     >
       {suggested && (
-        <span className="flex shrink-0 items-center gap-2 text-white/90">
+        <span className="flex shrink-0 items-center gap-2 text-white">
           {suggested.color && <ColorDot color={suggested.color} />}
           Suggests {suggested.label}
           <Button
@@ -92,15 +91,15 @@ export function RoomPlayer({
         </span>
       )}
       {onKick && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={onKick}
           title={`Remove ${player.name}`}
           aria-label={`Remove ${player.name}`}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-rose-500/25 hover:text-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/90"
-        >
-          <UserMinus className="h-4 w-4" aria-hidden />
-        </button>
+          className="enabled:hover:text-danger"
+          icon={<UserMinus className="h-4 w-4" aria-hidden />}
+        />
       )}
     </PlayerRow>
   );

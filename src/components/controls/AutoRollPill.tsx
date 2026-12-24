@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Chip } from "@/components/ui";
 import { api } from "@/features/api";
 import { usePrefs } from "@/features/hooks/usePrefs";
 import { cn } from "@/lib/utils";
@@ -8,7 +9,7 @@ import { cn } from "@/lib/utils";
  * local d'abord pour éviter un flash. Largeur fixe pour qu'on/off
  * n'induisent pas de shift de layout.
  */
-export default function AutoRollPill({ className }: { className?: string }) {
+export default function AutoRollPill() {
   const { save: savePref, read: readPref } = usePrefs();
   const [active, setActive] = useState<boolean>(() => readPref("autoRoll") ?? true);
 
@@ -33,8 +34,8 @@ export default function AutoRollPill({ className }: { className?: string }) {
   };
 
   return (
-    <button
-      type="button"
+    <Chip
+      tone={active ? "active" : "neutral"}
       role="switch"
       aria-checked={active}
       onClick={toggle}
@@ -43,23 +44,15 @@ export default function AutoRollPill({ className }: { className?: string }) {
           ? "Disable auto-roll on champion lock"
           : "Enable auto-roll on champion lock"
       }
-      className={cn(
-        // min-w-[7.5rem] + justify-center : pas de shift on/off.
-        "inline-flex min-h-8 min-w-[7.5rem] items-center justify-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-200",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
-        active
-          ? "bg-accent/15 text-accent-light ring-1 ring-accent/40 hover:bg-accent/20"
-          : "bg-white/[0.04] text-ink/70 ring-1 ring-white/10 hover:bg-white/[0.07] hover:text-white",
-        className
-      )}
+      className="min-w-32"
     >
       <span
         className={cn(
           "h-1.5 w-1.5 rounded-full",
-          active ? "bg-accent animate-pulse-slow" : "bg-white/40"
+          active ? "bg-accent-light" : "bg-white/35"
         )}
       />
       Auto-roll {active ? "on" : "off"}
-    </button>
+    </Chip>
   );
 }

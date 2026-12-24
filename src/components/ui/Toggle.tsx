@@ -9,22 +9,19 @@ type ToggleProps = {
   "aria-label"?: string;
   /** Optional id forwarded to the underlying button for <label htmlFor> associations. */
   id?: string;
-  className?: string;
 };
 
 /**
  * iOS-style animated switch. Framer Motion drives the thumb spring, Tailwind
- * handles the on/off track tint. Respects prefers-reduced-motion (falls back
- * to a cheap opacity crossfade).
+ * handles the on/off track tint. Respects prefers-reduced-motion.
  *
- * Sizing matches the legacy `.switch/.track/.thumb` CSS (48×26 track, 20×20 thumb).
+ * Dessin de 48×26, zone cliquable de 32 px de haut (`after`).
  */
 export default function Toggle({
   checked,
   onChange,
   disabled = false,
   id,
-  className,
   "aria-label": ariaLabel,
 }: ToggleProps) {
   const reduced = useReducedMotion();
@@ -39,13 +36,9 @@ export default function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative inline-flex h-[26px] w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-200",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
-        "disabled:cursor-not-allowed disabled:opacity-40",
-        checked
-          ? "border-white/20 bg-accent"
-          : "border-white/10 bg-white/10",
-        className
+        "relative inline-flex h-[26px] w-12 shrink-0 items-center rounded-full border transition-colors duration-150 after:absolute after:-inset-1",
+        "disabled:cursor-not-allowed disabled:opacity-50",
+        checked ? "border-white/35 bg-accent" : "border-white/35 bg-white/10"
       )}
     >
       <motion.span
@@ -58,10 +51,7 @@ export default function Toggle({
             ? { duration: 0 }
             : { type: "spring", stiffness: 600, damping: 34 }
         }
-        className={cn(
-          "block h-[18px] w-[18px] rounded-full shadow-md",
-          checked ? "bg-white" : "bg-white/85"
-        )}
+        className="block h-[18px] w-[18px] rounded-full bg-white shadow-md"
       />
     </button>
   );

@@ -233,7 +233,7 @@ export default function Settings() {
                 variant="secondary"
                 size="sm"
                 onClick={() => void resetOnboarding().catch(() => {})}
-                icon={<Compass className="h-3.5 w-3.5" aria-hidden />}
+                icon={<Compass className="h-4 w-4" aria-hidden />}
               >
                 Show
               </Button>
@@ -246,7 +246,7 @@ export default function Settings() {
                 variant="secondary"
                 size="sm"
                 onClick={() => void api.openLogsFolder()}
-                icon={<FolderOpen className="h-3.5 w-3.5" aria-hidden />}
+                icon={<FolderOpen className="h-4 w-4" aria-hidden />}
               >
                 Open folder
               </Button>
@@ -259,7 +259,7 @@ export default function Settings() {
                 variant="secondary"
                 size="sm"
                 onClick={() => void api.openExternal(`${REPO_URL}/issues`)}
-                icon={<ExternalLink className="h-3.5 w-3.5" aria-hidden />}
+                icon={<ExternalLink className="h-4 w-4" aria-hidden />}
               >
                 Open GitHub
               </Button>
@@ -272,14 +272,14 @@ export default function Settings() {
                 variant="secondary"
                 size="sm"
                 onClick={() => void api.openExternal(REPO_URL)}
-                icon={<ExternalLink className="h-3.5 w-3.5" aria-hidden />}
+                icon={<ExternalLink className="h-4 w-4" aria-hidden />}
               >
                 Source code
               </Button>
             </SettingRow>
             <SafetyNote className="mt-3" />
             {/* Disclaimer requis par les General Policies Riot (texte imposé, ne pas reformuler) */}
-            <p className="m-0 mt-4 text-xs leading-relaxed text-muted">
+            <p className="m-0 mt-4 text-xs text-muted">
               Skin Picker isn&apos;t endorsed by Riot Games and doesn&apos;t
               reflect the views or opinions of Riot Games or anyone officially
               involved in producing or managing Riot Games properties. Riot
@@ -306,7 +306,7 @@ function Section({
 }) {
   return (
     <Reveal>
-      <GlassCard hover={false} className="px-6 pb-4 pt-5">
+      <GlassCard className="px-6 pb-4 pt-5">
         <h2 className="m-0 mb-1 flex items-center gap-2.5 text-xl font-bold text-white">
           <Icon className="h-5 w-5 text-accent-light" aria-hidden />
           {title}
@@ -333,12 +333,7 @@ function HistorySelect({
         onChange={(e) => onChange(Number(e.target.value))}
         disabled={disabled}
         aria-label="Recent skins to avoid"
-        className={cn(
-          "appearance-none rounded-full border border-white/10 bg-white/[0.04] py-1.5 pl-4 pr-9 text-sm font-semibold text-white transition-colors duration-200",
-          "hover:border-white/20 hover:bg-white/[0.06]",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
-          "disabled:cursor-not-allowed disabled:opacity-40"
-        )}
+        className="field appearance-none pl-4 pr-9 font-semibold"
       >
         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
           <option key={n} value={n} className="bg-bg text-white">
@@ -348,8 +343,8 @@ function HistorySelect({
       </select>
       <ChevronDown
         className={cn(
-          "pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/60",
-          disabled && "opacity-40"
+          "pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted",
+          disabled && "opacity-50"
         )}
         aria-hidden
       />
@@ -359,23 +354,17 @@ function HistorySelect({
 
 function TelemetryDetails() {
   return (
-    <details className="group border-b border-white/[0.05] pb-3.5 text-sm">
-      <summary
-        className={cn(
-          "flex min-h-8 cursor-pointer list-none items-center gap-1.5 text-white/70",
-          "transition-colors duration-200 hover:text-white",
-          "[&::-webkit-details-marker]:hidden"
-        )}
-      >
+    <details className="group border-b border-white/10 pb-3.5 text-sm">
+      <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 text-muted transition-colors duration-150 hover:text-white [&::-webkit-details-marker]:hidden">
         <span className="font-medium">What data is collected?</span>
         <ChevronDown
-          className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-open:rotate-180"
+          className="h-4 w-4 shrink-0 transition-transform duration-200 group-open:rotate-180"
           aria-hidden
         />
       </summary>
-      <div className="mt-2 flex flex-col gap-3 text-xs leading-relaxed text-white/65">
+      <div className="mt-2 flex flex-col gap-3 text-xs text-muted">
         <div>
-          <p className="m-0 mb-1 font-semibold text-white/80">Events we send</p>
+          <p className="m-0 mb-1 font-semibold text-white">Events we send</p>
           <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
             <li>
               Feature usage: rerolls, rooms (with the number of players),
@@ -387,7 +376,7 @@ function TelemetryDetails() {
           </ul>
         </div>
         <div>
-          <p className="m-0 mb-1 font-semibold text-white/80">
+          <p className="m-0 mb-1 font-semibold text-white">
             Auto-added by the analytics provider
           </p>
           <ul className="m-0 flex list-disc flex-col gap-1 pl-5">

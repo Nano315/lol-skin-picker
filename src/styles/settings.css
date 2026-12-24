@@ -1,4 +1,0 @@
-/* Settings page — fully migrated to Tailwind + DA primitives
-   (GlassCard / CardHeader / Toggle / Button + Lucide icons).
-   This file is intentionally empty; keep the entry so `index.css` can
-   still `@import "./settings.css"` without breaking the chain. */

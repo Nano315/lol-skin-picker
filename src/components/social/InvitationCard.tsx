@@ -70,14 +70,14 @@ export function InvitationCard({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-3 rounded-2xl border border-accent/40 bg-bg/95 p-4 shadow-glass backdrop-blur-xl",
+        "glass flex flex-wrap items-center gap-3 border-accent/50 bg-bg/95 p-4",
         className
       )}
     >
-      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent-strong to-accent ring-1 ring-white/20">
-        <Gamepad2 className="h-4 w-4 text-white" aria-hidden />
+      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-cta text-white ring-1 ring-white/20">
+        <Gamepad2 className="h-4 w-4" aria-hidden />
       </span>
-      <p className="m-0 min-w-40 flex-1 break-words text-sm leading-5 text-white/80">
+      <p className="m-0 min-w-40 flex-1 break-words text-sm text-muted">
         <span className="block font-semibold text-white">
           {name} invites you to their room
         </span>

@@ -6,6 +6,7 @@ import SkinPreview from "@/components/skin/SkinPreview";
 import RerollActions from "@/components/controls/RerollActions";
 import AutoRollPill from "@/components/controls/AutoRollPill";
 import { Coachmark } from "@/components/coachmark/Coachmark";
+import { GlassCard } from "@/components/ui";
 
 import { extractChromaColor } from "@/features/utils/displayText";
 import { useConnection } from "@/features/hooks/useConnection";
@@ -19,7 +20,7 @@ import { api, companionApi } from "@/features/api";
 import WaitingScreen from "./WaitingScreen";
 
 /** En haut du visuel : ni sur le nom du skin, ni sur son etat, ni sur les actions. */
-const COACH_CLASS = "absolute right-3 top-3 bg-bg";
+const COACH_CLASS = "absolute right-3 top-3";
 
 export default function Solo() {
   const { status, iconId } = useConnection();
@@ -67,7 +68,6 @@ export default function Solo() {
         <Header status={status} iconId={iconId} />
         <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-3 pb-3 pt-4">
           <SkinPreview
-            fill
             selection={selection}
             style={
               chromaColor
@@ -81,7 +81,7 @@ export default function Solo() {
             <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 bg-gradient-to-t from-black via-black/75 to-transparent px-6 pb-5 pt-16">
               {activeSkin && (
                 <div className="min-w-0">
-                  <p className="m-0 truncate text-[28px] font-bold leading-[34px] text-white">
+                  <p className="m-0 truncate text-3xl font-bold text-white">
                     {activeSkin.name}
                   </p>
                   <p className="m-0 mt-1 text-sm text-white/80">
@@ -98,7 +98,6 @@ export default function Solo() {
               visible={rerollCoach.visible}
               onDismiss={rerollCoach.dismiss}
               className={COACH_CLASS}
-              arrowClassName="hidden"
               title="Don't like the roll?"
               description="Hit Reroll for another, or toggle Auto-roll off to keep the current skin between games."
             />
@@ -106,7 +105,6 @@ export default function Solo() {
               visible={companionCoach.visible}
               onDismiss={companionCoach.dismiss}
               className={COACH_CLASS}
-              arrowClassName="hidden"
               title="Only one screen?"
               description="During champion select, swap this window for a small one beside League. You can undo it in Settings."
               ctaLabel="Not now"
@@ -120,13 +118,12 @@ export default function Solo() {
             />
           </SkinPreview>
 
-          {/* Hauteur reservee : sans elle, le visuel sauterait a chaque tirage. */}
-          <div className="flex min-h-9 items-center gap-3">
+          {/* Hauteur reservee : sans elle, le visuel sauterait a chaque tirage.
+              `relative` : devant la lueur du visuel, qui ternirait les pastilles. */}
+          <div className="relative flex min-h-10 items-center gap-3">
             {activeSkin && (
               <>
-                <span className="text-sm font-medium text-white/80">
-                  Chromas
-                </span>
+                <span className="text-sm font-medium text-white">Chromas</span>
                 {activeSkin.chromas.length > 0 ? (
                   <ChromaBalls
                     championId={selection.championId}
@@ -154,7 +151,7 @@ export default function Solo() {
             )}
           </div>
 
-          <div className="sticky bottom-3 z-10 flex flex-col gap-3 rounded-3xl border border-white/[0.08] bg-bg/90 p-4 shadow-glass backdrop-blur-xl">
+          <GlassCard className="sticky bottom-3 z-10 flex flex-col gap-3 bg-bg/95 p-4">
             <RerollActions
               selection={selection}
               skins={skins}
@@ -168,7 +165,7 @@ export default function Solo() {
                   : "Your next champion gets a skin by itself."}
               </span>
             </div>
-          </div>
+          </GlassCard>
         </main>
       </div>
     );

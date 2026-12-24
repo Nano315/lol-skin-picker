@@ -13,14 +13,14 @@ export default function SafetyNote({ className }: { className?: string }) {
         className="mt-0.5 h-4 w-4 shrink-0 text-accent-light"
         aria-hidden
       />
-      <p className="m-0 text-sm leading-relaxed text-white/75">
+      <p className="m-0 text-sm text-muted">
         <strong className="font-semibold text-white">Is it safe?</strong> Skin
         Picker only equips skins you own, through the League client. It never
         changes game files.{" "}
         <button
           type="button"
           onClick={() => void api.openExternal("https://skinpicker.app/safety")}
-          className="font-semibold text-accent-light underline underline-offset-2 transition-colors hover:text-white"
+          className="font-semibold text-accent-light underline underline-offset-2 transition-colors duration-150 hover:text-white"
         >
           Learn more
         </button>

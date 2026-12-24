@@ -10,6 +10,7 @@ import fallbackIcon from "/fallback-icon.png?url";
 import appIcon from "/icon.ico?url";
 import { useReceivedInvites } from "@/features/hooks/useInvitations";
 import { SocketConnectionIndicator } from "@/components/common/SocketConnectionIndicator";
+import { Chip, GradientText } from "@/components/ui";
 import { roomsClient } from "@/features/roomsClient";
 import { displayName } from "@/features/utils/displayText";
 import { cn } from "@/lib/utils";
@@ -56,13 +57,13 @@ export default function Header({
     : fallbackIcon;
 
   const league = {
-    connected: { label: "League ready", dot: "bg-accent-strong animate-pulse-slow" },
-    unknown: { label: "Looking for League…", dot: "bg-amber-400" },
-    disconnected: { label: "League closed", dot: "bg-amber-400" },
+    connected: { label: "League ready", dot: "bg-success" },
+    unknown: { label: "Looking for League…", dot: "bg-warning" },
+    disconnected: { label: "League closed", dot: "bg-warning" },
   }[status];
 
   return (
-    <header className="sticky top-3 z-20 mx-auto mt-3 flex w-[min(1200px,calc(100%-2rem))] items-center justify-between gap-4 rounded-full border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 shadow-glass backdrop-blur-xl">
+    <header className="glass sticky top-3 z-20 mx-auto mt-3 flex w-full max-w-[1200px] items-center justify-between gap-4 rounded-full px-4 py-2.5">
       <h1 className="sr-only">{activePageLabel}</h1>
       {/* Left: brand + nav */}
       <div className="flex items-center gap-5">
@@ -71,13 +72,10 @@ export default function Header({
             src={appIcon}
             alt=""
             aria-hidden
-            className="h-7 w-7 shrink-0 rounded-lg object-contain drop-shadow-[0_4px_14px_rgba(139,92,246,0.45)]"
+            className="h-7 w-7 shrink-0 rounded-lg object-contain shadow-accent-glow"
           />
-          <span className="text-base font-bold tracking-tight text-white">
-            Skin{" "}
-            <span className="bg-gradient-to-r from-white to-accent-strong bg-clip-text text-transparent">
-              Picker
-            </span>
+          <span className="text-base font-bold text-white">
+            Skin <GradientText>Picker</GradientText>
           </span>
         </div>
 
@@ -90,10 +88,8 @@ export default function Header({
                 to={item.to}
                 className={({ isActive }) =>
                   cn(
-                    "relative rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors duration-200",
-                    isActive
-                      ? "text-white"
-                      : "text-ink/70 hover:text-white"
+                    "relative rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors duration-150",
+                    isActive ? "text-white" : "text-muted hover:text-white"
                   )
                 }
               >
@@ -102,7 +98,7 @@ export default function Header({
                     {isActive && (
                       <motion.span
                         layoutId="nav-active-pill"
-                        className="absolute inset-0 rounded-full border border-accent/50 bg-gradient-to-br from-accent/15 to-accent-strong/10"
+                        className="absolute inset-0 rounded-full border border-accent/50 bg-accent/20"
                         transition={
                           reduced
                             ? { duration: 0 }
@@ -125,7 +121,7 @@ export default function Header({
                     {item.to === "/premade" && invitations.length > 0 && (
                       <span
                         title={invitationText}
-                        className="absolute -right-1.5 -top-1.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white ring-2 ring-bg"
+                        className="absolute -right-1.5 -top-1.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-xs font-bold text-bg ring-2 ring-bg"
                       >
                         <span aria-hidden>{invitations.length}</span>
                         <span className="sr-only">{invitationText}</span>
@@ -143,15 +139,15 @@ export default function Header({
       <div className="flex items-center gap-3">
         {/* La page Premade l'ecrit deja en toutes lettres. */}
         {status === "connected" && !onPremade && <SocketConnectionIndicator />}
-        <div className="hidden items-center gap-2 rounded-full border border-white/[0.06] bg-white/[0.03] px-3 py-1.5 text-xs text-ink/80 sm:flex">
+        <Chip className="max-sm:hidden">
           <span className={cn("h-1.5 w-1.5 rounded-full", league.dot)} />
-          <span>{league.label}</span>
-        </div>
+          {league.label}
+        </Chip>
         {iconUrl && (
           <img
             src={iconUrl}
             alt="summoner"
-            className="h-9 w-9 rounded-full border border-white/10 object-cover shadow-glass"
+            className="h-9 w-9 rounded-full border border-white/10 object-cover"
           />
         )}
       </div>

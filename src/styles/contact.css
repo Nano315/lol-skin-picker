@@ -1,3 +1,0 @@
-/* Contact button — migrated to the shared Button UI primitive.
-   This file is intentionally empty; keep the entry so `index.css` can
-   still `@import "./contact.css"` without breaking the chain. */

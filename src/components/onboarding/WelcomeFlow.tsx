@@ -50,11 +50,11 @@ export function WelcomeFlow({ onDone }: { onDone: () => void }) {
           </Button>
         }
       >
-        <p className="m-0 text-base leading-relaxed text-white/85">
+        <p className="m-0 text-base">
           Lock in a champion in League. Skin Picker puts a random skin you own on
           it, chroma included. Nothing else to do.
         </p>
-        <SafetyNote className="mt-5 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4" />
+        <SafetyNote className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-4" />
       </Modal>
     );
   }
@@ -88,7 +88,7 @@ export function WelcomeFlow({ onDone }: { onDone: () => void }) {
         checked={telemetry ?? telemetryNow}
         onChange={setTelemetry}
       />
-      <p className="m-0 mt-3 text-xs leading-relaxed text-white/65">
+      <p className="m-0 mt-3 text-xs text-muted">
         You can change both later in Settings.
       </p>
     </Modal>

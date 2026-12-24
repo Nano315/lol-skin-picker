@@ -9,10 +9,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import Button from "./Button";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
-export interface ToastProps {
+interface ToastProps {
   id: string;
   type: ToastType;
   message: string;
@@ -22,31 +23,27 @@ export interface ToastProps {
 
 const VARIANTS: Record<
   ToastType,
-  { icon: LucideIcon; border: string; glow: string; iconColor: string }
+  { icon: LucideIcon; border: string; iconColor: string }
 > = {
   success: {
     icon: CheckCircle2,
-    border: "border-emerald-400/40",
-    glow: "shadow-[0_8px_32px_rgba(0,0,0,0.4),0_0_24px_rgba(34,197,94,0.18)]",
-    iconColor: "text-emerald-400",
+    border: "border-success/40",
+    iconColor: "text-success",
   },
   error: {
     icon: XCircle,
-    border: "border-rose-400/40",
-    glow: "shadow-[0_8px_32px_rgba(0,0,0,0.4),0_0_24px_rgba(239,68,68,0.18)]",
-    iconColor: "text-rose-400",
+    border: "border-danger/40",
+    iconColor: "text-danger",
   },
   info: {
     icon: Info,
-    border: "border-sky-400/40",
-    glow: "shadow-[0_8px_32px_rgba(0,0,0,0.4),0_0_24px_rgba(59,130,246,0.18)]",
-    iconColor: "text-sky-400",
+    border: "border-accent/50",
+    iconColor: "text-accent-light",
   },
   warning: {
     icon: AlertTriangle,
-    border: "border-amber-400/40",
-    glow: "shadow-[0_8px_32px_rgba(0,0,0,0.4),0_0_24px_rgba(249,115,22,0.18)]",
-    iconColor: "text-amber-400",
+    border: "border-warning/40",
+    iconColor: "text-warning",
   },
 };
 
@@ -99,33 +96,22 @@ export function Toast({
       role="alert"
       aria-live="polite"
       className={cn(
-        "pointer-events-auto flex items-center gap-3 rounded-2xl border px-4 py-3",
-        "bg-[rgba(20,20,25,0.82)] backdrop-blur-xl",
-        "before:pointer-events-none before:absolute before:inset-x-3 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/25 before:to-transparent",
-        "relative",
-        variant.border,
-        variant.glow
+        "glass pointer-events-auto flex items-center gap-3 bg-bg/95 py-2.5 pl-4 pr-2.5",
+        variant.border
       )}
     >
       <Icon
         className={cn("h-5 w-5 shrink-0", variant.iconColor)}
         aria-hidden
       />
-      <span className="flex-1 text-sm font-medium leading-snug text-white/90">
-        {message}
-      </span>
-      <button
-        type="button"
+      <span className="flex-1 text-sm font-medium text-white">{message}</span>
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={handleDismiss}
         aria-label="Dismiss notification"
-        className={cn(
-          "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors",
-          "hover:bg-white/[0.08] hover:text-white",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-        )}
-      >
-        <X className="h-3.5 w-3.5" aria-hidden />
-      </button>
+        icon={<X className="h-4 w-4" aria-hidden />}
+      />
     </motion.div>
   );
 }

@@ -1,7 +1,0 @@
-/* -------------------------------------------------------------------------
-   reroll.css — stub sheet.
-   All former rules (.reroll-btn, .reroll-wrapper, .reroll-text) backed the
-   legacy RerollControls/GroupRerollControls components which have been
-   removed. The file is kept as a no-op so `@import "./reroll.css"` in
-   styles/index.css still resolves without breaking the chain.
-   ------------------------------------------------------------------------- */

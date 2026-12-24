@@ -9,11 +9,11 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { Button, Chip } from "@/components/ui";
 import { useUpdateAvailability } from "@/features/hooks/useUpdateAvailability";
-import { cn } from "@/lib/utils";
 
 /**
- * Petite pastille emerald inseree dans la title bar a gauche des controles
+ * Petite pastille verte inseree dans la title bar a gauche des controles
  * de fenetre. Apparait des qu'un update est disponible (ou en cours de
  * download/installation) et reste visible tant que l'utilisateur ne l'a
  * pas applique.
@@ -115,35 +115,25 @@ export default function UpdateAvailableChip() {
       ref={containerRef}
       className="no-drag relative flex h-full items-center pr-2"
     >
-      <motion.button
-        type="button"
+      <Chip
+        tone={failed ? "warning" : "success"}
         onClick={() => setOpen((o) => !o)}
         aria-label={ariaLabel}
         aria-expanded={open}
-        initial={reduced ? false : { opacity: 0, x: 8, scale: 0.92 }}
-        animate={{ opacity: 1, x: 0, scale: 1 }}
-        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-        whileHover={reduced ? undefined : { y: -1 }}
-        whileTap={reduced ? undefined : { scale: 0.96 }}
-        className={cn(
-          "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5",
-          "border text-[11px] font-semibold tracking-tight",
-          "transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2",
-          failed
-            ? "border-amber-400/40 bg-amber-500/[0.12] text-amber-200 hover:bg-amber-500/[0.2] focus-visible:ring-amber-400/40"
-            : "border-emerald-400/30 bg-emerald-500/[0.12] text-emerald-200 shadow-[0_0_16px_-4px_rgba(16,185,129,0.4)] hover:border-emerald-400/50 hover:bg-emerald-500/[0.18] hover:text-emerald-100 focus-visible:ring-emerald-400/40"
-        )}
+        // 24 px dessines, 32 cliquables : toute la hauteur de la barre. `after`
+        // part de l'interieur de la bordure, d'ou les 5 px.
+        className="relative min-h-6 gap-1.5 px-2.5 text-xs after:absolute after:-inset-[5px] enabled:hover:text-white"
       >
         {/* Dot pulse a gauche pour attirer l'oeil — masque pendant le download
             pour eviter la collision visuelle avec le spinner. */}
         {state.status === "available" && (
           <span className="relative flex h-1.5 w-1.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-300" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success" />
           </span>
         )}
         {chipContent}
-      </motion.button>
+      </Chip>
 
       <AnimatePresence>
         {open && (
@@ -154,24 +144,15 @@ export default function UpdateAvailableChip() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.96 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className={cn(
-              "absolute right-0 top-full z-[10000] mt-2 w-72 overflow-hidden",
-              "rounded-2xl border border-white/[0.08] bg-[#0d0d12]/95 p-4",
-              "shadow-glass backdrop-blur-xl",
-            )}
+            // z-40 : reste au-dessus de l'accueil, ouvert au premier lancement.
+            className="glass absolute right-0 top-full z-40 mt-2 w-72 bg-bg/95 p-4"
           >
-            {/* Top-edge highlight, comme dans Modal */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"
-            />
-
             <div className="flex items-start gap-3">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-[0_8px_24px_-8px_rgba(16,185,129,0.6)] ring-1 ring-white/20">
-                <Sparkles className="h-4 w-4 text-white" aria-hidden />
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
+                <Sparkles className="h-4 w-4" aria-hidden />
               </span>
-              <div className="flex-1 min-w-0">
-                <h3 className="m-0 text-sm font-bold leading-tight text-white">
+              <div className="min-w-0 flex-1">
+                <h3 className="m-0 text-base font-semibold text-white">
                   {state.status === "downloaded"
                     ? "Update ready"
                     : state.status === "downloading"
@@ -181,104 +162,78 @@ export default function UpdateAvailableChip() {
                         : "Update available"}
                 </h3>
                 {state.newVersion && (
-                  <p className="m-0 mt-0.5 text-xs text-white/60">
+                  <p className="m-0 text-xs text-muted">
                     v{state.newVersion}
-                    {channelLabel && (
-                      <span className="ml-1.5 text-white/55">
-                        ({channelLabel})
-                      </span>
-                    )}
+                    {channelLabel && ` (${channelLabel})`}
                   </p>
                 )}
               </div>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon"
+                className="-mr-1 -mt-1"
                 onClick={() => setOpen(false)}
                 aria-label="Close"
-                className="-mr-1 -mt-1 inline-flex h-7 w-7 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-              </button>
+                icon={<X className="h-4 w-4" aria-hidden />}
+              />
             </div>
 
             {failed && (
-              <p className="m-0 mt-3 text-xs text-white/80">
+              <p className="m-0 mt-3 text-sm text-white">
                 Check your internet connection, then try again.
               </p>
             )}
 
             {state.currentVersion && (
-              <p className="m-0 mt-3 text-[11px] text-white/55">
+              <p className="m-0 mt-3 text-xs text-muted">
                 Current: v{state.currentVersion}
               </p>
             )}
 
             {state.status === "downloading" && (
               <div className="mt-3">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                   <div
-                    className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500 transition-[width] duration-300"
+                    className="h-full bg-success transition-[width] duration-300"
                     style={{ width: `${state.percent ?? 0}%` }}
                   />
                 </div>
-                <p className="m-0 mt-1.5 text-[11px] text-white/55">
+                <p className="m-0 mt-1.5 text-xs text-muted">
                   {state.percent ?? 0}% downloaded
                 </p>
               </div>
             )}
 
             <div className="mt-4 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-full px-3 py-1.5 text-xs font-semibold text-white/60 transition-colors hover:bg-white/[0.04] hover:text-white"
-              >
+              <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
                 Later
-              </button>
+              </Button>
               {state.status === "downloaded" ? (
-                <button
-                  type="button"
+                <Button
+                  size="sm"
                   onClick={() => {
                     void install();
                   }}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5",
-                    "bg-gradient-to-b from-emerald-700 to-emerald-800 text-xs font-semibold text-white",
-                    "shadow-[0_8px_24px_-8px_rgba(16,185,129,0.7)] ring-1 ring-white/20",
-                    "transition-shadow duration-200 hover:shadow-[0_10px_28px_-6px_rgba(16,185,129,0.85)]",
-                  )}
+                  icon={<RotateCcw className="h-4 w-4" aria-hidden />}
                 >
-                  <RotateCcw className="h-3 w-3" aria-hidden />
                   Restart to update
-                </button>
+                </Button>
               ) : (
-                <button
-                  type="button"
-                  disabled={state.status === "downloading"}
+                <Button
+                  size="sm"
+                  loading={state.status === "downloading"}
                   onClick={() => {
                     // L'echec revient par l'etat diffuse, la pastille l'affiche.
                     void download().catch(() => {});
                   }}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5",
-                    "bg-gradient-to-b from-emerald-700 to-emerald-800 text-xs font-semibold text-white",
-                    "shadow-[0_8px_24px_-8px_rgba(16,185,129,0.7)] ring-1 ring-white/20",
-                    "transition-shadow duration-200 hover:shadow-[0_10px_28px_-6px_rgba(16,185,129,0.85)]",
-                    "disabled:cursor-not-allowed disabled:opacity-60",
-                  )}
+                  icon={<Download className="h-4 w-4" aria-hidden />}
                 >
-                  {state.status === "downloading" ? (
-                    <>
-                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                      Downloading…
-                    </>
-                  ) : (
-                    <>
-                      <Download className="h-3 w-3" aria-hidden />
-                      {failed ? "Try again" : "Download"}
-                    </>
-                  )}
-                </button>
+                  {state.status === "downloading"
+                    ? "Downloading…"
+                    : failed
+                      ? "Try again"
+                      : "Download"}
+                </Button>
               )}
             </div>
           </motion.div>

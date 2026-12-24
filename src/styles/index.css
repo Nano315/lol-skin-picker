@@ -1,19 +1,6 @@
-@import "./tokens.css";
-@import "./reset.css";
+@import "@fontsource-variable/inter/wght.css";
 @import "./base.css";
-
-@import "./layout.css";
-@import "./header.css";
-@import "./nav.css";
-
-@import "./skin.css";
-@import "./options.css";
-@import "./reroll.css";
-@import "./contact.css";
 @import "./mascots.css";
-
-@import "./settings.css";
-@import "./footer.css";
 
 @tailwind base;
 @tailwind components;

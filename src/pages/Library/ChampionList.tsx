@@ -7,7 +7,8 @@ import {
   SlidersHorizontal,
   Palette,
 } from "lucide-react";
-import { GlassCard } from "@/components/ui";
+import { Button, Chip, GlassCard } from "@/components/ui";
+import { formatMastery } from "@/features/utils/displayText";
 import { cn } from "@/lib/utils";
 import type { OwnedChampion } from "@/features/championLibrary/useChampionLibrary";
 
@@ -108,7 +109,7 @@ export function ChampionList({
       <label className="relative block">
         <span className="sr-only">Search champion</span>
         <Search
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
           aria-hidden
         />
         <input
@@ -116,24 +117,19 @@ export function ChampionList({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search champion…"
-          className={cn(
-            "block w-full rounded-2xl border border-white/[0.08] bg-white/[0.02] py-2 pl-9 pr-3",
-            "text-sm text-white placeholder:text-white/55",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-            "transition-colors duration-150 hover:border-white/15"
-          )}
+          className="field w-full pl-9 pr-3"
         />
       </label>
 
       {/* Sort + refresh row */}
       <div className="flex items-center gap-2">
-        <span id="library-sort" className="text-xs text-white/70">
+        <span id="library-sort" className="text-xs text-muted">
           Sort by
         </span>
         <div
           role="group"
           aria-labelledby="library-sort"
-          className="flex items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.02] p-1"
+          className="flex items-center rounded-full border border-white/10 bg-white/5 p-0.5"
         >
           {SORT_OPTIONS.map((opt) => {
             const active = sortMode === opt.id;
@@ -144,14 +140,14 @@ export function ChampionList({
                 onClick={() => setSortMode(opt.id)}
                 aria-pressed={active}
                 className={cn(
-                  "relative rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150",
-                  active ? "text-white" : "text-ink/60 hover:text-white"
+                  "relative min-h-8 rounded-full px-3 text-sm font-medium transition-colors duration-150",
+                  active ? "text-white" : "text-muted hover:text-white"
                 )}
               >
                 {active && (
                   <motion.span
                     layoutId="library-sort-pill"
-                    className="absolute inset-0 rounded-full border border-accent/40 bg-gradient-to-br from-accent/20 to-accent-strong/10"
+                    className="absolute inset-0 rounded-full border border-accent/50 bg-accent/20"
                     transition={
                       reduced
                         ? { duration: 0 }
@@ -165,27 +161,20 @@ export function ChampionList({
           })}
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => void onRefresh()}
-          disabled={loading}
+          loading={loading}
           title="Refresh from client"
           aria-label="Refresh from client"
-          className={cn(
-            "ml-auto flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.06] bg-white/[0.02] text-white/55",
-            "transition-colors duration-150 hover:border-white/15 hover:text-white",
-            "disabled:cursor-not-allowed disabled:opacity-40"
-          )}
-        >
-          <RotateCcw
-            className={cn("h-3.5 w-3.5", loading && "animate-spin")}
-            aria-hidden
-          />
-        </button>
+          className="ml-auto"
+          icon={<RotateCcw className="h-4 w-4" aria-hidden />}
+        />
       </div>
 
       {failed && (
-        <p role="alert" className="m-0 text-xs text-amber-200">
+        <p role="alert" className="m-0 text-xs text-warning">
           Couldn&apos;t refresh. This is your last list.
         </p>
       )}
@@ -196,7 +185,7 @@ export function ChampionList({
           <ListSkeleton />
         ) : visible.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-            <p className="m-0 text-sm text-white/55">
+            <p className="m-0 text-sm text-muted">
               {search ? "No champion matches." : "No owned champions found."}
             </p>
           </div>
@@ -260,10 +249,12 @@ function ChampionRow({
       onClick={onClick}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "group flex w-full items-center gap-3 rounded-2xl border px-2.5 py-2 text-left transition-colors duration-150",
+        // Anneau de focus vers l'interieur : `content-visibility` coupe ce qui
+        // depasse de la ligne.
+        "flex w-full items-center gap-3 rounded-2xl border px-2.5 py-2 text-left transition-colors duration-150 focus-visible:-outline-offset-2",
         active
-          ? "border-accent/40 bg-gradient-to-br from-accent/15 to-accent-strong/5"
-          : "border-white/[0.06] bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.04]"
+          ? "border-accent/50 bg-accent/20"
+          : "border-white/10 bg-white/5 hover:bg-white/10"
       )}
     >
       <img
@@ -271,18 +262,18 @@ function ChampionRow({
         alt=""
         aria-hidden
         loading="lazy"
-        className="h-10 w-10 shrink-0 rounded-xl border border-white/[0.08] object-cover"
+        className="h-10 w-10 shrink-0 rounded-lg border border-white/10 object-cover"
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-semibold text-white">
           {champion.name}
         </span>
-        <span className="flex items-center gap-2 text-[11px] text-white/55">
+        <span className="flex items-center gap-2 text-xs text-muted">
           <span className="inline-flex items-center gap-1">
             <Trophy className="h-3 w-3" aria-hidden />
             {formatMastery(champion.mastery)}
           </span>
-          <span className="text-white/20">•</span>
+          <span aria-hidden>•</span>
           <span className="inline-flex items-center gap-1">
             <Palette className="h-3 w-3" aria-hidden />
             {champion.skinCount}
@@ -290,13 +281,10 @@ function ChampionRow({
         </span>
       </div>
       {exclusionCount > 0 && (
-        <span
-          className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-accent-light"
-          title={`${exclusionCount} excluded`}
-        >
-          <SlidersHorizontal className="h-2.5 w-2.5" aria-hidden />
+        <Chip title={`${exclusionCount} excluded`}>
+          <SlidersHorizontal className="h-3 w-3" aria-hidden />
           {exclusionCount}
-        </span>
+        </Chip>
       )}
     </button>
   );
@@ -308,9 +296,9 @@ function ListSkeleton() {
       {Array.from({ length: 8 }).map((_, i) => (
         <li
           key={i}
-          className="flex items-center gap-3 rounded-2xl border border-white/[0.04] bg-white/[0.01] p-2.5"
+          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5"
         >
-          <div className="h-10 w-10 shrink-0 animate-pulse rounded-xl bg-white/5" />
+          <div className="h-10 w-10 shrink-0 animate-pulse rounded-lg bg-white/5" />
           <div className="flex flex-1 flex-col gap-1.5">
             <div className="h-3 w-24 animate-pulse rounded-full bg-white/5" />
             <div className="h-2 w-16 animate-pulse rounded-full bg-white/5" />
@@ -319,11 +307,4 @@ function ListSkeleton() {
       ))}
     </ul>
   );
-}
-
-function formatMastery(points: number): string {
-  if (points <= 0) return "0 pts";
-  if (points >= 1_000_000) return `${(points / 1_000_000).toFixed(1)}M pts`;
-  if (points >= 1_000) return `${Math.round(points / 1_000)}k pts`;
-  return `${points} pts`;
 }

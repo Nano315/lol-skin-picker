@@ -7,6 +7,8 @@ import {
   Reveal,
   GradientText,
   Button,
+  Chip,
+  ColorDot,
   Toggle,
 } from "@/components/ui";
 import {
@@ -15,7 +17,7 @@ import {
   type OwnedSkin,
 } from "@/features/championLibrary/useChampionLibrary";
 import { api } from "@/features/api";
-import { extractChromaColor } from "@/features/utils/displayText";
+import { extractChromaColor, formatMastery } from "@/features/utils/displayText";
 import { championArtUrl, skinIndexOf } from "@/features/utils/championArt";
 import { cn } from "@/lib/utils";
 import { rollPool } from "../../../electron/utils/rollPool";
@@ -80,7 +82,7 @@ export function ChampionDetail({ champion, excluded }: Props) {
             <SkinSkeleton />
           ) : skins.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-              <p className="m-0 text-sm text-white/55">
+              <p className="m-0 text-sm text-muted">
                 No skins owned for this champion.
               </p>
             </div>
@@ -124,7 +126,7 @@ function ChampionHeader({
   const splashUrl = championArtUrl("splash", champion.alias, 0);
 
   return (
-    <GlassCard className="relative overflow-hidden p-0">
+    <GlassCard className="p-0">
       <div className="absolute inset-0">
         <img
           src={splashUrl}
@@ -137,21 +139,18 @@ function ChampionHeader({
       </div>
 
       <div className="relative z-10 flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-light">
-            Library
-          </span>
-          <h2 className="m-0 text-2xl font-bold text-white sm:text-3xl">
+        <div className="flex flex-col gap-1">
+          <h2 className="m-0 text-3xl font-bold text-white">
             <GradientText>{champion.name}</GradientText>
           </h2>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-white/60">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-white/80">
             <span className="inline-flex items-center gap-1.5">
-              <Trophy className="h-3 w-3" aria-hidden />
+              <Trophy className="h-4 w-4" aria-hidden />
               {formatMastery(champion.mastery)}
             </span>
             {eligible && (
               <>
-                <span className="text-white/30">•</span>
+                <span aria-hidden>•</span>
                 <span>{eligible}</span>
               </>
             )}
@@ -173,7 +172,7 @@ function ChampionHeader({
             size="sm"
             onClick={onReset}
             disabled={!onReset}
-            icon={<RotateCcw className="h-3.5 w-3.5" aria-hidden />}
+            icon={<RotateCcw className="h-4 w-4" aria-hidden />}
           >
             Reset
           </Button>
@@ -240,16 +239,9 @@ function SkinRow({
   ).length;
 
   return (
-    <div
-      className={cn(
-        "rounded-2xl border bg-white/[0.02] transition-all duration-200",
-        inPool
-          ? "border-white/[0.06] hover:border-white/15"
-          : "border-white/[0.04]"
-      )}
-    >
+    <div className="rounded-2xl border border-white/10 bg-white/5">
       <div className="flex items-center gap-3 p-2.5 pr-3">
-        <div className="relative h-14 w-[100px] shrink-0 overflow-hidden rounded-xl border border-white/[0.06]">
+        <div className="relative h-14 w-[100px] shrink-0 overflow-hidden rounded-lg border border-white/10">
           <img
             src={splashUrl}
             alt=""
@@ -265,45 +257,47 @@ function SkinRow({
           <span
             className={cn(
               "truncate text-sm font-semibold",
-              inPool ? "text-white" : "text-white/70"
+              inPool ? "text-white" : "text-muted"
             )}
           >
             {skin.name}
           </span>
           {lastResort ? (
-            <span className="text-xs text-white/70">
+            <span className="text-xs text-muted">
               Nothing else to roll, so you&apos;ll get this one.
             </span>
           ) : offByDefault ? (
             <Link
               to="/settings"
-              className="self-start py-1 text-xs text-accent-light underline underline-offset-2 hover:text-white"
+              className="relative self-start text-xs text-accent-light underline underline-offset-2 after:absolute after:-inset-2 hover:text-white"
             >
               Change in Settings
             </Link>
           ) : skinExcluded ? (
-            <span className="text-xs text-white/70">
+            <span className="text-xs text-muted">
               {skin.chromas.length ? "Excluded, with its chromas" : "Excluded"}
             </span>
           ) : skin.chromas.length > 0 ? (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               aria-expanded={chromasOpen}
               onClick={() => setChromasOpen((o) => !o)}
-              className="mt-0.5 inline-flex items-center gap-1 self-start text-[11px] font-medium text-white/55 transition-colors hover:text-white/80"
+              // Le texte reste aligne sous le nom du skin.
+              className="-ml-3 self-start text-xs font-medium"
+              icon={
+                chromasOpen ? (
+                  <ChevronUp className="h-4 w-4" aria-hidden />
+                ) : (
+                  <ChevronDown className="h-4 w-4" aria-hidden />
+                )
+              }
             >
-              {chromasOpen ? (
-                <ChevronUp className="h-3 w-3" aria-hidden />
-              ) : (
-                <ChevronDown className="h-3 w-3" aria-hidden />
-              )}
               {includedChromas}/{skin.chromas.length} chroma
               {skin.chromas.length > 1 ? "s" : ""}
-            </button>
+            </Button>
           ) : (
-            <span className="text-[11px] font-medium uppercase tracking-wider text-white/55">
-              No chroma
-            </span>
+            <span className="text-xs text-muted">No chroma</span>
           )}
         </div>
         {!offByDefault ? (
@@ -314,7 +308,7 @@ function SkinRow({
           />
         ) : (
           !lastResort && (
-            <span className="shrink-0 text-xs font-medium text-white/70">
+            <span className="shrink-0 text-xs font-medium text-muted">
               Off by default
             </span>
           )
@@ -335,28 +329,31 @@ function SkinRow({
             }
             className="overflow-hidden"
           >
-            <div className="flex flex-wrap gap-1.5 border-t border-white/[0.04] p-2.5 pt-3">
+            <div className="flex flex-wrap gap-2 border-t border-white/10 p-3">
               {skin.chromas.map((chroma) => {
                 const excluded = isExcluded(chroma.id);
                 return (
                   <ChromaChip
                     key={chroma.id}
                     label={extractChromaColor(chroma.name)}
-                    color={chromaColors[chroma.id] ?? null}
+                    color={chromaColors[chroma.id]}
                     excluded={excluded}
                     onClick={() => onToggle(chroma.id)}
                   />
                 );
               })}
-              <ChromaBulkButton
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() =>
                   onSetMany(
                     skin.chromas.map((c) => c.id),
                     includedChromas > 0 // if any are included → exclude all
                   )
                 }
-                label={includedChromas > 0 ? "Exclude all" : "Include all"}
-              />
+              >
+                {includedChromas > 0 ? "Exclude all" : "Include all"}
+              </Button>
             </div>
           </motion.div>
         )}
@@ -372,51 +369,21 @@ function ChromaChip({
   onClick,
 }: {
   label: string;
-  color: string | null;
+  color?: string | null;
   excluded: boolean;
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
+    <Chip
+      tone={excluded ? "neutral" : "active"}
       onClick={onClick}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-150",
-        excluded
-          ? "border-white/[0.06] bg-white/[0.01] text-white/55 line-through hover:border-white/15 hover:text-white/70"
-          : "border-accent/30 bg-accent/10 text-white hover:border-accent/50"
-      )}
+      className={cn(excluded && "text-muted line-through")}
       aria-pressed={!excluded}
       title={excluded ? `${label} (excluded)` : label}
     >
-      <span
-        aria-hidden
-        className={cn(
-          "h-2.5 w-2.5 shrink-0 rounded-full border border-white/30",
-          excluded && "opacity-50"
-        )}
-        style={{ backgroundColor: color ?? "rgba(255,255,255,0.18)" }}
-      />
+      <ColorDot color={color} />
       {label}
-    </button>
-  );
-}
-
-function ChromaBulkButton({
-  label,
-  onClick,
-}: {
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-white/[0.08] bg-transparent px-2.5 py-1 text-xs font-medium text-white/55 transition-colors duration-150 hover:border-white/20 hover:text-white"
-    >
-      {label}
-    </button>
+    </Chip>
   );
 }
 
@@ -426,9 +393,9 @@ function SkinSkeleton() {
       {Array.from({ length: 4 }).map((_, i) => (
         <li
           key={i}
-          className="flex items-center gap-3 rounded-2xl border border-white/[0.04] bg-white/[0.01] p-2.5 pr-3"
+          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5 pr-3"
         >
-          <div className="h-14 w-[100px] shrink-0 animate-pulse rounded-xl bg-white/5" />
+          <div className="h-14 w-[100px] shrink-0 animate-pulse rounded-lg bg-white/5" />
           <div className="flex flex-1 flex-col gap-2">
             <div className="h-3 w-32 animate-pulse rounded-full bg-white/5" />
             <div className="h-2 w-20 animate-pulse rounded-full bg-white/5" />
@@ -438,12 +405,5 @@ function SkinSkeleton() {
       ))}
     </ul>
   );
-}
-
-function formatMastery(points: number): string {
-  if (points <= 0) return "0 pts";
-  if (points >= 1_000_000) return `${(points / 1_000_000).toFixed(1)}M pts`;
-  if (points >= 1_000) return `${Math.round(points / 1_000)}k pts`;
-  return `${points} pts`;
 }
 

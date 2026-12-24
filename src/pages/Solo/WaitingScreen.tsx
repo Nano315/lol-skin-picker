@@ -55,12 +55,10 @@ export default function WaitingScreen({
       {!connected ? (
         <LeagueClosed />
       ) : shown ? (
-        <SkinPreview fill selection={shown}>
+        <SkinPreview selection={shown}>
           <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 bg-gradient-to-t from-black via-black/75 to-transparent px-6 pb-5 pt-16">
             <div className="min-w-0">
-              <h2 className="m-0 text-[28px] font-bold leading-[34px] text-white">
-                {title}
-              </h2>
+              <h2 className="m-0 text-3xl font-bold text-white">{title}</h2>
               <p className="m-0 mt-1 text-sm text-white/80">{message}</p>
             </div>
             {playWithFriends}
@@ -79,7 +77,7 @@ export default function WaitingScreen({
         <LastPicks skins={skins} shown={shown} onShow={setPicked} />
       )}
       {firstUse && (
-        <GlassCard hover={false} className="shrink-0 px-5 py-4">
+        <GlassCard className="shrink-0 px-5 py-4">
           <SafetyNote />
         </GlassCard>
       )}

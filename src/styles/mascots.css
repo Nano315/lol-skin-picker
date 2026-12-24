@@ -1,84 +1,60 @@
-/* --- couche globale --- */
+/* Decor des grandes fenetres. Le contenu fait 1 200 px au plus : sans place de
+   chaque cote, les halos passeraient a travers l'en-tete et les cartes. */
 .mascots-layer {
-  position: fixed; /* Reste fixe au scroll pour un effet parallaxe */
+  position: fixed;
   inset: 0;
-  pointer-events: none;
-  /* Z-index bas pour rester derriere le contenu principal (qui devra avoir un z-index > 1) */
-  z-index: 1;
+  z-index: 0;
   overflow: hidden;
+  pointer-events: none;
+}
+
+@media (max-width: 1519px) {
+  .mascots-layer {
+    display: none;
+  }
 }
 
 body.low-spec .mascots-layer {
-  display: none !important;
+  display: none;
 }
 
-/* wrapper anime */
+/* 640 px du centre : 40 px a cote du contenu. */
 .mascot {
   position: absolute;
-  animation: floaty ease-in-out infinite;
   opacity: 0.9;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  animation: floaty 7s ease-in-out infinite;
 }
 
-/* --- Strategie de Positionnement --- */
-/* Le contenu fait ~1200px. On place les mascottes a partir du centre (50%) 
-   et on les pousse vers l'exterieur avec une marge de securite (640px). */
-
-/* Gauche */
-.mascot.pos-left {
-  right: 50%;
-  margin-right: 640px;
-}
-
-/* Droite */
-.mascot.pos-right {
-  left: 50%;
-  margin-left: 640px;
-}
-
-/* Vertical */
-.mascot.pos-top {
+.mascot.poro-left {
   top: 12%;
-}
-.mascot.pos-middle {
-  top: 45%;
-}
-.mascot.pos-bottom {
-  bottom: 12%;
+  right: calc(50% + 640px);
+  --aura: #ececec;
 }
 
-
-/* --- Variantes de timing (conservees de ton fichier original) --- */
-.mascot.m1 {
-  animation-duration: 7s;
-  animation-delay: 0s;
-}
-.mascot.m2 {
-  animation-duration: 6s;
-  animation-delay: 0.8s;
-}
-.mascot.m3 {
-  animation-duration: 8s;
-  animation-delay: 0.4s;
-}
-.mascot.m4 {
-  animation-duration: 7.5s;
-  animation-delay: 1s;
-}
-.mascot.m5 {
+.mascot.poro-right {
+  top: 10%;
+  left: calc(50% + 640px);
   animation-duration: 6.5s;
-  animation-delay: 0.2s;
+  --aura: #ececec;
+}
+
+.mascot.meep {
+  top: 78%;
+  right: calc(50% + 640px);
+  animation-duration: 8s;
+  --aura: #6dc26c;
+}
+
+.mascot.lulu {
+  top: 73%;
+  left: calc(50% + 640px);
+  animation-duration: 7.5s;
+  --aura: #a394dd;
 }
 
 @keyframes floaty {
-  0% {
-    transform: translateY(0);
-  }
   50% {
     transform: translateY(-12px);
-  }
-  100% {
-    transform: translateY(0);
   }
 }
 
@@ -87,9 +63,6 @@ body.low-spec .mascots-layer {
   display: block;
   position: relative;
   z-index: 2;
-}
-.mascot img.flip-x {
-  transform: scaleX(-1);
 }
 
 /* aura derriere */
@@ -102,12 +75,6 @@ body.low-spec .mascots-layer {
   width: 90px;
   height: 90px;
   transform: translate(-50%, -50%);
-  pointer-events: none;
-  background: radial-gradient(
-    circle,
-    var(--aura, rgba(98, 72, 255, 0.45)) 0%,
-    rgba(0, 0, 0, 0) 65%
-  );
+  background: radial-gradient(circle, var(--aura) 0%, transparent 65%);
   filter: blur(16px);
-  opacity: 1;
 }

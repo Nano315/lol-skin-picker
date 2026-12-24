@@ -39,7 +39,7 @@ export function InvitationHandler() {
     // dans une zone deja presente.
     <div
       aria-live="polite"
-      className="fixed right-[max(1rem,calc((100vw-1200px)/2))] top-28 z-30 w-80"
+      className="fixed right-[max(1rem,calc((100vw-1200px)/2))] top-28 z-20 w-80"
     >
       <AnimatePresence>
         {invitation && isNew && !inChampSelect && !onPremade && (

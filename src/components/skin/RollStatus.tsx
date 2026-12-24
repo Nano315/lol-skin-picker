@@ -57,8 +57,8 @@ export default function RollStatus({
             className={cn(
               "mr-2 inline h-[1.25em] w-[1.25em] align-[-0.25em]",
               roll === "rolling" && "animate-spin",
-              roll === "applied" && "text-emerald-300",
-              roll === "refused" && "text-amber-300"
+              roll === "applied" && "text-success",
+              roll === "refused" && "text-warning"
             )}
             aria-hidden
           />

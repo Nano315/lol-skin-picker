@@ -17,7 +17,9 @@ export function Layout() {
       <Background />
       <div className="flex h-screen flex-col">
         <WindowTitleBar />
-        <div className="relative z-10 flex-1 overflow-y-auto">
+        {/* Place de la barre de defilement gardee des deux cotes : l'en-tete ne
+            bouge pas d'une page a l'autre. */}
+        <div className="relative z-10 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
           <Outlet />
         </div>
       </div>

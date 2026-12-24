@@ -25,10 +25,9 @@ export default function TitleBarButton({
       onClick={onClick}
       aria-label={ariaLabel}
       className={cn(
-        "group inline-flex h-full w-11 items-center justify-center text-ink/60 transition-colors",
-        variant === "danger"
-          ? "hover:bg-red-500/90 hover:text-white"
-          : "hover:bg-white/[0.08] hover:text-white"
+        // Anneau de focus vers l'interieur : le bouton touche le bord de la fenetre.
+        "inline-flex h-full w-11 items-center justify-center text-muted transition-colors duration-150 hover:text-white focus-visible:-outline-offset-2",
+        variant === "danger" ? "hover:bg-danger-cta" : "hover:bg-white/10"
       )}
     >
       {children}

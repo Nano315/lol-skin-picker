@@ -14,6 +14,7 @@ import { RoomSyncConnector } from "./RoomSyncConnector";
 import { WelcomeFlow } from "@/components/onboarding/WelcomeFlow";
 import { useOnboarding } from "@/features/onboarding/useOnboarding";
 import { useConnection } from "@/features/hooks/useConnection";
+import { useGameflow } from "@/features/hooks/useGameflow";
 import { trackAppLaunch } from "@/features/analytics/tracker";
 
 import { usePrefs } from "@/features/hooks/usePrefs";
@@ -24,6 +25,7 @@ export default function AppShell() {
   const { read } = usePrefs();
   const { state: onboarding, hydrated, markCompleted } = useOnboarding();
   const { status: lcuStatus } = useConnection();
+  const inChampSelect = useGameflow() === "ChampSelect";
 
   // Track app launch
   useEffect(() => {
@@ -36,6 +38,11 @@ export default function AppShell() {
     if (lcuStatus !== "connected") return;
     void window.lcu.getOwnedChampions().catch(() => {});
   }, [lcuStatus]);
+
+  // Freezes the looping decor (base.css) while the champ select timer runs.
+  useEffect(() => {
+    document.body.classList.toggle("in-champ-select", inChampSelect);
+  }, [inChampSelect]);
 
   useEffect(() => {
     const applyPerf = (val: boolean) => {

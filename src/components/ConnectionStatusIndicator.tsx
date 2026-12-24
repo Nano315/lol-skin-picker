@@ -13,6 +13,9 @@ type Props = {
   onRetry?: () => void;
 };
 
+const BANNER =
+  "glass flex flex-wrap items-center justify-center gap-3 px-5 py-3 text-sm font-medium text-white";
+
 /**
  * Le seul bandeau de la page Premade, en haut de la page. Une chose a la
  * fois, la plus genante d'abord : serveur injoignable, erreur, client LoL ferme.
@@ -25,9 +28,8 @@ export function ConnectionStatusIndicator({ isConnected, error, onRetry }: Props
     return (
       <div
         className={cn(
-          "flex flex-wrap items-center justify-center gap-3",
-          "rounded-2xl border border-rose-400/30 bg-rose-500/[0.06] px-5 py-3",
-          "text-sm font-medium text-rose-100 shadow-glass backdrop-blur-xl"
+          BANNER,
+          "border-danger/40 [&>svg]:text-danger"
         )}
         role="alert"
       >
@@ -46,7 +48,7 @@ export function ConnectionStatusIndicator({ isConnected, error, onRetry }: Props
             variant="secondary"
             size="sm"
             onClick={onRetry}
-            icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+            icon={<RefreshCw className="h-4 w-4" aria-hidden />}
           >
             Retry
           </Button>
@@ -59,9 +61,8 @@ export function ConnectionStatusIndicator({ isConnected, error, onRetry }: Props
     return (
       <div
         className={cn(
-          "flex flex-wrap items-center justify-center gap-3",
-          "rounded-2xl border border-amber-400/30 bg-amber-500/[0.06] px-5 py-3",
-          "text-sm font-medium text-amber-100 shadow-glass backdrop-blur-xl"
+          BANNER,
+          "border-warning/40 [&>svg]:text-warning"
         )}
         role="status"
       >

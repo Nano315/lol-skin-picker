@@ -41,6 +41,14 @@ export function displaySkinLineName(value: unknown, fallback = "Skin line"): str
   return truncateForDisplay(value, MAX_DISPLAY_SKIN_LINE, fallback);
 }
 
+/** Points de maitrise abreges : 1 234 567 → "1.2M pts". */
+export function formatMastery(points: number): string {
+  if (points <= 0) return "0 pts";
+  if (points >= 1_000_000) return `${(points / 1_000_000).toFixed(1)}M pts`;
+  if (points >= 1_000) return `${Math.round(points / 1_000)}k pts`;
+  return `${points} pts`;
+}
+
 /**
  * Extrait le token de couleur d'un nom de chroma du LCU.
  *

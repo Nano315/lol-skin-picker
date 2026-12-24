@@ -1,19 +1,13 @@
 import { useState } from "react";
 import { Check, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
+import { Button, Chip, ColorDot } from "@/components/ui";
 import { useToast } from "@/features/hooks/useToast";
 import { teamThemes, type TeamTheme } from "@/features/premade/roomStatus";
 import { roomsClient, type RoomState } from "@/features/roomsClient";
 import { displayName } from "@/features/utils/displayText";
-import { cn } from "@/lib/utils";
-import { ColorDot } from "./ColorDot";
 
 /** Au-dela, "More" : la liste doit tenir sur une ligne dans la plus petite fenetre. */
 const SHOWN = 4;
-
-const CHIP =
-  "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/90 focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:cursor-not-allowed disabled:opacity-50";
-const CHIP_IDLE =
-  "border-white/10 bg-white/[0.05] text-white/90 enabled:hover:border-white/25 enabled:hover:bg-white/[0.1]";
 
 /**
  * Themes que l'equipe peut partager, le plus partage d'abord. Un clic du chef
@@ -68,7 +62,7 @@ export function TeamThemes({
 
   return (
     <section aria-label="Team theme" className="flex flex-col gap-2">
-      <p className="m-0 text-sm text-white/75">
+      <p className="m-0 text-sm text-muted">
         <span className="mr-3 font-semibold text-white">Team theme</span>
         {!isOwner
           ? `${owner} picks the theme. Click one to suggest it.`
@@ -76,19 +70,20 @@ export function TeamThemes({
             ? "Click another one to change it for everyone."
             : "The best match is applied once everyone is ready."}
       </p>
-      <div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto p-0.5">
+      {/* `p-1` : place de l'anneau de focus, que le defilement couperait. */}
+      <div className="-m-1 flex max-h-44 flex-wrap gap-2 overflow-y-auto p-1">
         {themes.length === 0 && (
           // Meme hauteur qu'une pastille : rien ne bouge quand elles arrivent.
-          <p className="m-0 flex h-9 items-center text-sm text-muted">
+          <p className="m-0 flex h-8 items-center text-sm text-muted">
             {room.members.every((m) => m.isReady)
               ? "Nothing in common this time."
               : "Themes show up here once two players share one."}
           </p>
         )}
         {shown.map((theme) => (
-          <button
+          <Chip
             key={theme.key}
-            type="button"
+            tone={theme.active ? "active" : "neutral"}
             aria-pressed={theme.active}
             disabled={!isOwner && (!theme.mine || suggesting !== null)}
             title={
@@ -101,12 +96,6 @@ export function TeamThemes({
             onClick={() =>
               isOwner ? roomsClient.applyTheme(theme) : void suggest(theme)
             }
-            className={cn(
-              CHIP,
-              theme.active
-                ? "border-white/30 bg-accent-cta text-white shadow-accent-glow"
-                : CHIP_IDLE
-            )}
           >
             {suggesting === theme.key ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -115,25 +104,27 @@ export function TeamThemes({
             )}
             {theme.color && <ColorDot color={theme.color} />}
             {theme.label}
-            <span className={theme.active ? "text-white" : "text-white/75"}>
+            <span className={theme.active ? undefined : "text-muted"}>
               {theme.count} of {room.members.length}
             </span>
-          </button>
+          </Chip>
         ))}
         {hidden > 0 && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
-            className={cn(CHIP, "border-transparent text-white/80 hover:text-white")}
+            icon={
+              expanded ? (
+                <ChevronDown className="h-4 w-4" aria-hidden />
+              ) : (
+                <ChevronUp className="h-4 w-4" aria-hidden />
+              )
+            }
           >
             {expanded ? "Less" : `More (${hidden})`}
-            {expanded ? (
-              <ChevronDown className="h-4 w-4" aria-hidden />
-            ) : (
-              <ChevronUp className="h-4 w-4" aria-hidden />
-            )}
-          </button>
+          </Button>
         )}
       </div>
     </section>

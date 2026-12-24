@@ -92,8 +92,7 @@ export default function InclusionToggle({
                 : "Rolls and team themes won't pick it anymore"
             }
             className={cn(
-              "min-h-9",
-              excluded && "border-rose-300/40 bg-rose-300/15 text-rose-300"
+              excluded && "border-danger/40 bg-danger/10 text-danger"
             )}
           >
             {label}

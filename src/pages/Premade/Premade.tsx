@@ -51,9 +51,6 @@ import { EmptyState } from "@/components/empty/EmptyState";
 import { LeagueClosed } from "@/components/empty/LeagueClosed";
 import { cn } from "@/lib/utils";
 
-/** Assez opaque pour que rien du decor ne passe sous le texte. */
-const PANEL = "border border-white/[0.08] bg-bg/90 shadow-glass backdrop-blur-xl";
-
 /** Fenetre ouverte par-dessus la room : une seule a la fois. */
 type RoomDialog =
   | { kind: "invite" }
@@ -229,120 +226,108 @@ export function PremadePage() {
     return (
       <div className="app">
         <Header status={status} iconId={iconId} />
-        <main className="relative flex flex-col items-center px-4 pb-12 pt-7">
-          <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-2 sm:px-4">
-            <ConnectionStatusIndicator
-              error={error}
-              isConnected={isConnected}
-              onRetry={canRetry ? retry : undefined}
-            />
-            {invitationList}
-            <div className="grid grid-cols-12 gap-6">
-              {/* ---------- Create Room ---------- */}
-              <Reveal delay={0} className="col-span-12 md:col-span-6">
-                <GlassCard className="flex h-full flex-col gap-4">
-                  <CardHeader
-                    eyebrow="Create"
-                    title={
-                      <>
-                        Start a <GradientText>new room</GradientText>
-                      </>
-                    }
-                  />
-                  <p className="m-0 text-sm leading-relaxed text-muted">
-                    Create a room, then invite your friends.
-                  </p>
-                  <div className="mt-auto">
-                    <Button
-                      variant="primary"
-                      size="lg"
-                      className="w-full"
-                      onClick={() => summonerName && create(summonerName)}
-                      disabled={!!pending}
-                      loading={pending === "create"}
-                      icon={<Plus className="h-5 w-5" aria-hidden />}
-                    >
-                      {pending === "create" ? "Creating..." : "Create room"}
-                    </Button>
-                  </div>
-                </GlassCard>
-              </Reveal>
-
-              {/* ---------- Join Room ---------- */}
-              <Reveal delay={0.08} className="col-span-12 md:col-span-6">
-                <GlassCard className="flex h-full flex-col gap-4">
-                  <CardHeader
-                    eyebrow="Join"
-                    title={
-                      <>
-                        Enter a <GradientText>room code</GradientText>
-                      </>
-                    }
-                  />
-                  <p className="m-0 text-sm leading-relaxed text-muted">
-                    Paste your friend&apos;s invite, or just the code.
-                  </p>
-                  <form
-                    className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-stretch"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (summonerName) void join(code.trim(), summonerName);
-                    }}
+        <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 pb-3 pt-4">
+          <ConnectionStatusIndicator
+            error={error}
+            isConnected={isConnected}
+            onRetry={canRetry ? retry : undefined}
+          />
+          {invitationList}
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* ---------- Create Room ---------- */}
+            <Reveal>
+              <GlassCard className="flex h-full flex-col gap-4">
+                <CardHeader
+                  title={
+                    <>
+                      Start a <GradientText>new room</GradientText>
+                    </>
+                  }
+                />
+                <p className="m-0 text-sm text-muted">
+                  Create a room, then invite your friends.
+                </p>
+                <div className="mt-auto">
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    className="w-full"
+                    onClick={() => summonerName && create(summonerName)}
+                    disabled={!!pending}
+                    loading={pending === "create"}
+                    icon={<Plus className="h-5 w-5" aria-hidden />}
                   >
-                    <input
-                      aria-label="Room code"
-                      className={cn(
-                        "flex-1 rounded-full border border-white/10 bg-black/30 px-5 py-3 text-sm text-white",
-                        "placeholder:text-white/55",
-                        "outline-none transition-colors duration-200",
-                        "focus:border-white/30 focus:bg-black/40",
-                        "focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
-                        "disabled:cursor-not-allowed disabled:opacity-50"
-                      )}
-                      placeholder="Room code (e.g. H3KSCK8Q)"
-                      value={code}
-                      onChange={(e) => setCode(e.target.value.toUpperCase())}
-                      onPaste={(e) => {
-                        const found = findRoomCode(
-                          e.clipboardData.getData("text")
-                        );
-                        if (!found) return;
-                        e.preventDefault();
-                        setCode(found);
-                      }}
-                      disabled={!!pending}
-                      maxLength={8}
-                    />
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="lg"
-                      disabled={!code.trim() || !!pending}
-                      loading={pending === "join"}
-                      icon={<KeyRound className="h-4 w-4" aria-hidden />}
-                    >
-                      {pending === "join" ? "Joining..." : "Join room"}
-                    </Button>
-                  </form>
-                </GlassCard>
-              </Reveal>
+                    {pending === "create" ? "Creating..." : "Create room"}
+                  </Button>
+                </div>
+              </GlassCard>
+            </Reveal>
 
-              {/* ---------- Online Friends ---------- */}
-              <Reveal delay={0.16} className="col-span-12">
-                <GlassCard className="flex flex-col gap-4">
-                  <CardHeader
-                    eyebrow="Invite"
-                    title={`Online friends (${onlineFriends.length})`}
-                    trailing={copyInviteButton}
+            {/* ---------- Join Room ---------- */}
+            <Reveal delay={0.08}>
+              <GlassCard className="flex h-full flex-col gap-4">
+                <CardHeader
+                  title={
+                    <>
+                      Enter a <GradientText>room code</GradientText>
+                    </>
+                  }
+                />
+                <p className="m-0 text-sm text-muted">
+                  Paste your friend&apos;s invite, or just the code.
+                </p>
+                <form
+                  className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-stretch"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (summonerName) void join(code.trim(), summonerName);
+                  }}
+                >
+                  <input
+                    aria-label="Room code"
+                    className="field flex-1 px-5 py-3"
+                    placeholder="Room code (e.g. H3KSCK8Q)"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    onPaste={(e) => {
+                      const found = findRoomCode(
+                        e.clipboardData.getData("text")
+                      );
+                      if (!found) return;
+                      e.preventDefault();
+                      setCode(found);
+                    }}
+                    disabled={!!pending}
+                    maxLength={8}
                   />
-                  <OnlineFriendsList
-                    friends={onlineFriends}
-                    ensureRoom={ensureRoom}
-                    isLcuConnected={isConnected}
-                  />
-                </GlassCard>
-              </Reveal>
-            </div>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    disabled={!code.trim() || !!pending}
+                    loading={pending === "join"}
+                    icon={<KeyRound className="h-5 w-5" aria-hidden />}
+                  >
+                    {pending === "join" ? "Joining..." : "Join room"}
+                  </Button>
+                </form>
+              </GlassCard>
+            </Reveal>
+
+            {/* ---------- Online Friends ---------- */}
+            <Reveal delay={0.16} className="md:col-span-2">
+              <GlassCard className="flex flex-col gap-4">
+                <CardHeader
+                  title={`Online friends (${onlineFriends.length})`}
+                  trailing={copyInviteButton}
+                />
+                <OnlineFriendsList
+                  friends={onlineFriends}
+                  ensureRoom={ensureRoom}
+                  isLcuConnected={isConnected}
+                />
+              </GlassCard>
+            </Reveal>
           </div>
         </main>
       </div>
@@ -398,11 +383,11 @@ export function PremadePage() {
         {/* Pendant la selection, l'equipe garde toute la place. */}
         {!inChampSelect && invitationList}
 
-        <header className={cn(PANEL, "flex flex-col gap-2 rounded-2xl px-4 py-2")}>
+        <GlassCard className="flex flex-col gap-2 px-4 py-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h2 className="m-0 text-base font-semibold text-white">
               Room{" "}
-              <span className="select-all font-mono tracking-[0.08em]">
+              <span className="select-all font-mono tracking-wider">
                 {room.code}
               </span>
             </h2>
@@ -421,13 +406,10 @@ export function PremadePage() {
               Leave room
             </Button>
           </div>
-          <p
-            role="status"
-            className="m-0 text-xl font-bold leading-7 text-white"
-          >
+          <p role="status" className="m-0 text-xl font-bold text-white">
             {roomSentence(room, selfId, inChampSelect)}
           </p>
-        </header>
+        </GlassCard>
 
         <ul
           className={cn(
@@ -466,16 +448,16 @@ export function PremadePage() {
             );
           })}
           {room.members.length < 5 && (
-            <li className="flex flex-wrap items-center gap-x-4 rounded-2xl border border-dashed border-white/20 pr-4 text-sm">
+            <li className="flex flex-wrap items-center gap-x-4 rounded-2xl border border-dashed border-white/35 pr-4 text-sm">
               <button
                 type="button"
                 onClick={() => setDialog({ kind: "invite" })}
-                className="flex min-h-12 flex-1 items-center gap-3 rounded-2xl px-4 font-semibold text-white/90 transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/90"
+                className="flex min-h-12 flex-1 items-center gap-3 rounded-2xl px-4 font-semibold text-white transition-colors duration-150 hover:bg-white/10"
               >
                 <UserPlus className="h-4 w-4" aria-hidden />
                 Invite a friend
               </button>
-              <span role="status" className="text-white/75">
+              <span role="status" className="text-muted">
                 {inviteAnswers.join(" · ")}
               </span>
             </li>
@@ -484,12 +466,7 @@ export function PremadePage() {
 
         {/* Hors selection, seul un chef que l'equipe attend a quelque chose a lancer. */}
         {(inChampSelect || teamAction) && (
-          <div
-            className={cn(
-              PANEL,
-              "sticky bottom-3 z-10 flex flex-col gap-3 rounded-3xl p-4"
-            )}
-          >
+          <GlassCard className="sticky bottom-3 z-10 flex flex-col gap-3 bg-bg/95 p-4">
             <TeamThemes room={room} selfId={selfId} />
             {inChampSelect ? (
               <RerollActions
@@ -503,7 +480,7 @@ export function PremadePage() {
             ) : (
               teamButton
             )}
-          </div>
+          </GlassCard>
         )}
       </main>
 

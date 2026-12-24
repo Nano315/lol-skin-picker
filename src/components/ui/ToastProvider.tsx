@@ -48,7 +48,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-label="Notifications"
         // Sous l'en-tete : en bas, ils couvriraient les boutons de reroll.
-        className="pointer-events-none fixed inset-x-4 top-28 z-[9999] mx-auto flex max-w-sm flex-col gap-3"
+        className="pointer-events-none fixed inset-x-4 top-28 z-40 mx-auto flex max-w-sm flex-col gap-3"
       >
         <AnimatePresence initial={false}>
           {visibleToasts.map((toast) => (

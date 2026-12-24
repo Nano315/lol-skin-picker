@@ -50,8 +50,8 @@ function cspPlugin(mode: string): Plugin {
         // 'unsafe-inline' : Tailwind et framer-motion injectent des <style>.
         // Les styles React `style={{...}}` passent par la propriete DOM et ne
         // sont pas concernes par la CSP.
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src 'self' data: https://fonts.gstatic.com",
+        "style-src 'self' 'unsafe-inline'",
+        "font-src 'self' data:",
         // Portraits de champions et icones de profil.
         "img-src 'self' data: blob: https://raw.communitydragon.org https://ddragon.leagueoflegends.com",
         `connect-src ${[...connectHosts].join(" ")}`,

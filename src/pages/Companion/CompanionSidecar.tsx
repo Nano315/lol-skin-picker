@@ -8,18 +8,18 @@ import {
   RefreshCw,
   Sparkles,
   X,
+  type LucideIcon,
 } from "lucide-react";
 
 import ChromaBalls from "@/components/skin/ChromaBalls";
 import RollStatus from "@/components/skin/RollStatus";
 import { PlayerRow } from "@/components/rooms/PlayerRow";
 import TitleBarButton from "@/components/layout/TitleBarButton";
-import { GlassCard } from "@/components/ui";
+import { Button, GlassCard, Kbd } from "@/components/ui";
 import { api, companionApi } from "@/features/api";
 import { useCompanionHotkeys } from "@/features/companion/useCompanionHotkeys";
 import { useCompanionRoom } from "@/features/companion/useCompanionRoom";
 import { useConnection } from "@/features/hooks/useConnection";
-import { useGameflow } from "@/features/hooks/useGameflow";
 import { useOwnedSkins } from "@/features/hooks/useOwnedSkins";
 import { useSelection } from "@/features/hooks/useSelection";
 import type { OwnedSkin, Selection } from "@/features/types";
@@ -53,7 +53,6 @@ import { cn } from "@/lib/utils";
 
 export default function CompanionSidecar() {
   const { status } = useConnection();
-  const phase = useGameflow();
   const skins = useOwnedSkins();
   const [selection, setSelection] = useSelection();
   const { locked: matchLocked, setLocked: setMatchLocked } = useMatchLock();
@@ -135,10 +134,6 @@ export default function CompanionSidecar() {
         hotkeys={hotkeys}
         teamAction={room?.teamAction ?? null}
         onTeamAction={() => void companionApi.sendAction({ type: "rerollTeam" })}
-      />
-
-      <Footer
-        phase={phase}
         matchLocked={matchLocked}
         hasSkin={!!selection.skinId}
         onToggleLock={() => setMatchLocked(!matchLocked)}
@@ -217,14 +212,8 @@ function PreviewCard({
       : null;
 
   return (
-    // `p-0` et `rounded-2xl` ecrasent le `p-6 rounded-3xl` de GlassCard via
-    // twMerge : on garde son contour, son highlight de bord haut et son ombre,
-    // mais le splash doit aller jusqu'aux bords. `hover={false}` parce que la
-    // carte n'est pas cliquable ici.
-    <GlassCard
-      hover={false}
-      className="flex flex-1 rounded-2xl bg-white/[0.015] p-0"
-    >
+    // `p-0` ecrase le `p-6` de GlassCard : le splash va jusqu'aux bords.
+    <GlassCard className="flex flex-1 p-0">
       <AnimatePresence mode="wait" initial={false}>
         {artUrl ? (
           <motion.img
@@ -238,7 +227,7 @@ function PreviewCard({
             initial={reduced ? false : { opacity: 0, scale: 1.03 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 1.01 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           />
         ) : null}
       </AnimatePresence>
@@ -256,10 +245,10 @@ function PreviewCard({
       >
         {skinName && (
           <>
-            <p className="m-0 truncate text-[14.5px] font-extrabold leading-tight tracking-[-0.015em] text-white">
+            <p className="m-0 truncate text-base font-bold text-white">
               {skinName}
             </p>
-            <p className="m-0 mt-1 truncate text-xs text-white/75">
+            <p className="m-0 truncate text-xs text-white/80">
               {selection.championName} · {chromaLabel}
             </p>
           </>
@@ -269,7 +258,7 @@ function PreviewCard({
           skins={skins}
           shortcut={shortcut}
           className={cn(
-            "text-[13px] leading-5",
+            "text-sm",
             selection.skinId
               ? "mt-2"
               : "[&_svg]:mx-auto [&_svg]:mb-3 [&_svg]:block [&_svg]:h-6 [&_svg]:w-6"
@@ -293,9 +282,9 @@ function TeamStrip({ room }: { room: CompanionRoomState }) {
   return (
     <section
       aria-label="Team"
-      className="mt-3 shrink-0 border-y border-white/[0.06] bg-white/[0.012] px-3 py-2.5 text-xs"
+      className="mt-3 shrink-0 border-y border-white/10 bg-white/5 px-3 py-2.5 text-xs"
     >
-      <p role="status" className="m-0 text-[13px] font-semibold leading-5 text-white">
+      <p role="status" className="m-0 text-sm font-semibold text-white">
         {room.sentence}
       </p>
       <ul className="m-0 mt-1 list-none p-0">
@@ -317,6 +306,9 @@ function Actions({
   hotkeys,
   teamAction,
   onTeamAction,
+  matchLocked,
+  hasSkin,
+  onToggleLock,
 }: {
   canAct: boolean;
   pending: RerollKind | null;
@@ -327,57 +319,41 @@ function Actions({
   /** Libelle du bouton d'equipe, ou null : pas proprietaire, ou rien a lancer. */
   teamAction: string | null;
   onTeamAction: () => void;
+  matchLocked: boolean;
+  /** Sans skin, il n'y a rien a garder. */
+  hasSkin: boolean;
+  onToggleLock: () => void;
 }) {
+  const LockIcon = matchLocked ? LockOpen : Lock;
   return (
-    <div className="shrink-0 px-3 pb-3 pt-3">
+    <div className="flex shrink-0 flex-col gap-2 p-3">
       {teamAction && (
-        <button
-          type="button"
+        <Button
+          variant="secondary"
           onClick={onTeamAction}
-          className={cn(
-            "mb-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl px-3",
-            "border border-white/15 bg-white/[0.05] text-[13px] font-bold text-white",
-            "transition-colors duration-150 hover:border-white/25 hover:bg-white/[0.09]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/80"
-          )}
+          icon={<Sparkles className="h-4 w-4 shrink-0" aria-hidden />}
         >
-          <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
-          <span className="truncate">{teamAction}</span>
-        </button>
+          {teamAction}
+        </Button>
       )}
 
-      <button
-        type="button"
+      <Button
+        size="lg"
         onClick={() => onAction("both")}
+        loading={pending === "both"}
         disabled={!canAct}
         aria-label="Reroll skin and chroma"
-        className={cn(
-          "flex h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl",
-          "border border-white/20 bg-accent-cta",
-          "text-[15px] font-extrabold tracking-[-0.01em] text-white shadow-accent-glow",
-          "transition-shadow duration-200",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80",
-          canAct
-            ? "hover:shadow-accent-glow-strong"
-            : "cursor-not-allowed opacity-45 shadow-none"
-        )}
+        aria-keyshortcuts={hotkeys.both ?? undefined}
+        icon={<Dices className="h-5 w-5" aria-hidden />}
       >
-        <Dices
-          className={cn("h-5 w-5", pending === "both" && "animate-spin")}
-          aria-hidden
-        />
         Reroll
-        {hotkeys.both && (
-          <span className="rounded-full border border-white/25 bg-black/20 px-2 py-0.5 text-[9.5px] font-bold text-white/95">
-            {hotkeys.both}
-          </span>
-        )}
-      </button>
+        {hotkeys.both && <Kbd className="ml-2">{hotkeys.both}</Kbd>}
+      </Button>
 
-      <div className="mt-2 flex gap-2">
+      <div className="flex gap-2">
         <SecondaryAction
           label="Skin"
-          icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+          icon={RefreshCw}
           shortcut={hotkeys.skin}
           spinning={pending === "skin"}
           disabled={!canAct}
@@ -385,82 +361,17 @@ function Actions({
         />
         <SecondaryAction
           label="Chroma"
-          icon={<Palette className="h-3.5 w-3.5" aria-hidden />}
+          icon={Palette}
           shortcut={hotkeys.chroma}
           spinning={pending === "chroma"}
           disabled={!canAct || !canRerollChroma}
           onClick={() => onAction("chroma")}
         />
       </div>
-    </div>
-  );
-}
 
-function SecondaryAction({
-  label,
-  icon,
-  shortcut,
-  spinning,
-  disabled,
-  onClick,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  /** Accelerateur global, ou null s'il n'a pas pu etre enregistre. */
-  shortcut: string | null;
-  spinning: boolean;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={`Reroll ${label.toLowerCase()}`}
-      aria-keyshortcuts={shortcut ?? undefined}
-      className={cn(
-        "flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl",
-        "border border-white/10 bg-white/[0.04] text-[12px] font-semibold text-white/85",
-        "transition-colors duration-150",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/80",
-        disabled
-          ? "cursor-not-allowed opacity-40"
-          : "hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
-      )}
-    >
-      <span className={cn(spinning && "animate-spin")}>{icon}</span>
-      {label}
-      {shortcut && (
-        <span className="rounded border border-white/10 bg-white/[0.06] px-1 py-px text-[9px] font-bold text-white/60">
-          {shortcut}
-        </span>
-      )}
-    </button>
-  );
-}
-
-/* ---------- Pied ---------- */
-
-function Footer({
-  phase,
-  matchLocked,
-  hasSkin,
-  onToggleLock,
-}: {
-  phase: string;
-  matchLocked: boolean;
-  /** Sans skin, il n'y a rien a garder. */
-  hasSkin: boolean;
-  onToggleLock: () => void;
-}) {
-  return (
-    <div className="flex shrink-0 items-center gap-2 border-t border-white/[0.06] bg-white/[0.012] px-3 py-2">
-      <span className="truncate text-[10.5px] text-white/55">
-        {phase === "ChampSelect" && "Champion select"}
-      </span>
-      <button
-        type="button"
+      <Button
+        variant={matchLocked ? "secondary" : "ghost"}
+        size="sm"
         onClick={onToggleLock}
         disabled={!matchLocked && !hasSkin}
         title={
@@ -468,23 +379,48 @@ function Footer({
             ? "Let rerolls and the team theme change it again"
             : "Rerolls and the team theme won't change it this game"
         }
-        className={cn(
-          "ml-auto flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1",
-          "text-[10.5px] font-semibold transition-colors duration-150",
-          "disabled:cursor-not-allowed disabled:opacity-40",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/80",
-          matchLocked
-            ? "border-accent/45 bg-accent/20 text-accent-light"
-            : "border-white/10 bg-white/[0.04] text-white/55 hover:border-white/20 hover:text-white"
-        )}
+        icon={<LockIcon className="h-4 w-4" aria-hidden />}
       >
-        {matchLocked ? (
-          <LockOpen className="h-3 w-3" aria-hidden />
-        ) : (
-          <Lock className="h-3 w-3" aria-hidden />
-        )}
         {matchLocked ? "Unlock" : "Keep this skin"}
-      </button>
+      </Button>
     </div>
+  );
+}
+
+/** Raccourci sous le nom : a 260 px, les deux ne tiennent pas sur une ligne. */
+function SecondaryAction({
+  label,
+  icon: Icon,
+  shortcut,
+  spinning,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  icon: LucideIcon;
+  /** Accelerateur global, ou null s'il n'a pas pu etre enregistre. */
+  shortcut: string | null;
+  spinning: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      variant="secondary"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={`Reroll ${label.toLowerCase()}`}
+      aria-keyshortcuts={shortcut ?? undefined}
+      className="flex-1 px-2"
+    >
+      <span className="flex items-center justify-center gap-2">
+        <Icon
+          className={cn("h-4 w-4", spinning && "animate-spin")}
+          aria-hidden
+        />
+        {label}
+      </span>
+      {shortcut && <Kbd className="mx-auto mt-1 block w-fit">{shortcut}</Kbd>}
+    </Button>
   );
 }

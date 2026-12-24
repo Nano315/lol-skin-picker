@@ -1,10 +1,9 @@
 import { useEffect, type ReactNode } from "react";
 import { Dices, Lock, LockOpen, Palette, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, Kbd } from "@/components/ui";
 import { useMatchLock } from "@/features/matchLock/useMatchLock";
 import { canReroll, useRerollAction } from "@/features/hooks/useRerollAction";
 import type { OwnedSkin, Selection } from "@/features/types";
-import { cn } from "@/lib/utils";
 
 /**
  * Le focus vient-il de la touche Tab ? Un bouton clique a la souris le garde
@@ -123,7 +122,7 @@ export default function RerollActions({
         aria-keyshortcuts="Space"
       >
         {room ? "Reroll mine" : "Reroll"}
-        <Shortcut>Space</Shortcut>
+        <Kbd className="ml-2">Space</Kbd>
       </Button>
 
       <Button
@@ -138,7 +137,7 @@ export default function RerollActions({
         aria-keyshortcuts="S"
       >
         Skin only
-        <Shortcut hideWhenNarrow={room}>S</Shortcut>
+        <Kbd className={room ? "ml-2 max-lg:hidden" : "ml-2"}>S</Kbd>
       </Button>
 
       <Button
@@ -159,7 +158,7 @@ export default function RerollActions({
         aria-keyshortcuts="C"
       >
         Chroma
-        <Shortcut hideWhenNarrow={room}>C</Shortcut>
+        <Kbd className={room ? "ml-2 max-lg:hidden" : "ml-2"}>C</Kbd>
       </Button>
 
       {/* Meme place pour la sortie que pour l'entree. */}
@@ -184,25 +183,5 @@ export default function RerollActions({
         {kept ? "Unlock" : "Keep this skin"}
       </Button>
     </div>
-  );
-}
-
-function Shortcut({
-  children,
-  hideWhenNarrow,
-}: {
-  children: string;
-  hideWhenNarrow?: boolean;
-}) {
-  return (
-    <kbd
-      aria-hidden
-      className={cn(
-        "ml-2 rounded-md bg-black/25 px-1.5 py-0.5 font-sans text-xs font-semibold text-white/90 ring-1 ring-white/20",
-        hideWhenNarrow && "max-lg:hidden"
-      )}
-    >
-      {children}
-    </kbd>
   );
 }

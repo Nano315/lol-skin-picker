@@ -17,9 +17,9 @@ const STATES: Record<
 > = {
   choosing: { label: "Choosing…", icon: Hourglass },
   loading: { label: "Loading skins…", icon: Loader2, className: "animate-spin" },
-  ready: { label: "Ready", icon: Check, className: "text-emerald-300" },
+  ready: { label: "Ready", icon: Check, className: "text-success" },
   "no-skin": { label: "No skin for this champion", icon: Info },
-  away: { label: "Reconnecting…", icon: WifiOff, className: "text-amber-300" },
+  away: { label: "Reconnecting…", icon: WifiOff, className: "text-warning" },
 };
 
 type PlayerRowProps = {
@@ -56,22 +56,22 @@ export function PlayerRow({
             {player.name}
           </span>
           {player.isSelf && (
-            <span className="shrink-0 font-normal text-white/75">(you)</span>
+            <span className="shrink-0 font-normal text-muted">(you)</span>
           )}
           {player.isOwner && (
-            <Mark icon={Crown} label="Room owner" className="text-amber-200" />
+            <Mark icon={Crown} label="Room owner" className="text-warning" />
           )}
           {player.lockedSkin && (
             <Mark icon={Lock} label="Keeps this skin" className="text-accent-light" />
           )}
         </p>
         {detail && (
-          <p className="m-0 truncate text-sm text-white/75">{detail}</p>
+          <p className="m-0 truncate text-sm text-muted">{detail}</p>
         )}
       </div>
       {state ??
         (current && (
-          <span className="flex shrink-0 items-center gap-1.5 text-white/90">
+          <span className="flex shrink-0 items-center gap-1.5 text-white">
             <current.icon
               className={cn("h-[1.15em] w-[1.15em]", current.className)}
               aria-hidden

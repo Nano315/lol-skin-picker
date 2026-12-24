@@ -1,5 +1,5 @@
 import fallbackSkin from "/fallback-skin.png?url";
-import { GlassCard } from "@/components/ui";
+import { CardHeader, GlassCard } from "@/components/ui";
 import type { RecentSkin } from "@/features/history/useGlobalRecentSkins";
 import { championArtUrl, skinIndexOf } from "@/features/utils/championArt";
 import { cn } from "@/lib/utils";
@@ -14,14 +14,15 @@ type LastPicksProps = {
 /** Les derniers skins joues : survoler ou choisir une vignette la montre en grand. */
 export default function LastPicks({ skins, shown, onShow }: LastPicksProps) {
   return (
-    <GlassCard hover={false} className="flex shrink-0 flex-col gap-3 px-5 py-4">
-      <h2 className="m-0 text-base font-bold text-white">Last picks</h2>
+    <GlassCard className="flex shrink-0 flex-col gap-3 px-5 py-4">
+      <CardHeader title="Last picks" />
       {skins.length === 0 ? (
-        <p className="m-0 text-sm text-white/65">
+        <p className="m-0 text-sm text-muted">
           Your skins will show up here after your first game.
         </p>
       ) : (
-        <ul className="m-0 flex list-none gap-2.5 overflow-x-auto p-0 pb-1">
+        // `p-1` : place de l'anneau de focus, que le defilement couperait.
+        <ul className="-m-1 flex list-none gap-2.5 overflow-x-auto p-1 scroll-p-2">
           {skins.map((skin, i) => {
             const active = skin === shown;
             const show = () => onShow(skin);
@@ -38,7 +39,7 @@ export default function LastPicks({ skins, shown, onShow }: LastPicksProps) {
                     "group relative block h-[104px] w-[90px] overflow-hidden rounded-2xl border bg-black/30 transition-colors duration-200",
                     active
                       ? "border-accent-light"
-                      : "border-white/10 hover:border-white/30"
+                      : "border-white/10 hover:border-white/35"
                   )}
                 >
                   <img

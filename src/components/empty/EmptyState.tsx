@@ -24,25 +24,18 @@ export function EmptyState({
     <motion.div
       initial={reduced ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
     >
-      <GlassCard
-        hover={false}
-        className="flex flex-col items-center gap-4 px-6 py-10 text-center sm:px-10 sm:py-14"
-      >
+      <GlassCard className="flex flex-col items-center gap-4 px-6 py-10 text-center sm:px-10 sm:py-14">
         <span
-          className="inline-flex h-14 w-14 items-center justify-center rounded-3xl bg-gradient-to-br from-accent-strong to-accent text-white shadow-accent-glow ring-1 ring-white/20"
+          className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-cta text-white shadow-accent-glow ring-1 ring-white/20"
           aria-hidden
         >
           {icon}
         </span>
-        <h2 className="m-0 text-2xl font-bold leading-tight text-white">
-          {title}
-        </h2>
+        <h2 className="m-0 text-3xl font-bold text-white">{title}</h2>
         {description && (
-          <p className="m-0 max-w-[480px] text-sm leading-relaxed text-white/75">
-            {description}
-          </p>
+          <p className="m-0 max-w-[480px] text-sm text-muted">{description}</p>
         )}
         {action}
       </GlassCard>

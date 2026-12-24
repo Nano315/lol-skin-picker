@@ -79,6 +79,8 @@ In champ select, the *Solo* tab fits without scrolling, down to a 900 × 540 win
 
 Between games, it says whether Skin Picker is ready and shows your last picks. The *Premade* tab is where you see your team, copy the invite and pick the team theme (a skin line or a color). There too, the actions stay at the bottom of the window, whatever its size.
 
+Text sizes, corner radii, colors and layers all come from `tailwind.config.ts`, and the shared pieces (`Button`, `Chip`, `GlassCard`, `Modal`…) from `src/components/ui/`. `design-system.test.ts` fails when a component uses any other size, radius or color.
+
 ---
 
 ## Architecture
@@ -184,7 +186,7 @@ Both channels install into separate `userData` folders and ship distinct icons, 
 
 ## Privacy & safety
 
-- All communication happens with the local LoL Client (`127.0.0.1` / LCU) or with the dedicated Skin Picker rooms server. No third parties are involved.
+- The app talks to the local LoL Client (`127.0.0.1` / LCU) and to the dedicated Skin Picker rooms server. Skin images and data come from CommunityDragon and Data Dragon, updates from GitHub. Nothing else, unless you turn telemetry on.
 - Telemetry (Aptabase) is **off by default**. You can turn it on in the welcome screens, and turn it off at any time in the settings. Exact list of collected and excluded fields is shown in *Settings → App → What data is collected?*.
 - Only cosmetic selection (skins and chromas) is modified on the client. Runes, summoner spells, champion selection and anything gameplay-related are never touched.
 
@@ -200,6 +202,7 @@ MIT — see [LICENSE](LICENSE).
 
 - **CommunityDragon** for skin metadata, chroma assets and Skin Line mappings.
 - **Data Dragon** for champion splash art.
+- **Inter** by The Inter Project Authors, shipped with the app under the [SIL Open Font License](public/licenses/Inter.txt).
 - **Electron**, **React**, **Vite**, **Tailwind CSS**, **Framer Motion**, **Socket.IO**, **Express** and the wider open-source ecosystem.
 
 ---
