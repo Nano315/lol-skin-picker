@@ -90,6 +90,8 @@ export class SkinsService extends EventEmitter {
   private summonerName = "";
 
   skins: OwnedSkin[] = [];
+  /** `skins` est a jour pour le champion courant : une liste vide veut dire "aucun". */
+  private skinsLoaded = false;
 
   private championLocked = false;
 
@@ -203,6 +205,7 @@ export class SkinsService extends EventEmitter {
     this.championLocked = false;
     this.selectedSkinId = 0;
     this.selectedChromaId = 0;
+    this.skinsLoaded = false;
     if (this.skins.length) {
       this.skins = [];
       this.emit("skins", []);
@@ -358,6 +361,7 @@ export class SkinsService extends EventEmitter {
       skinId: this.selectedSkinId,
       chromaId: this.selectedChromaId,
       locked: this.championLocked,
+      skinsLoaded: this.skinsLoaded,
     };
   }
 
@@ -631,9 +635,12 @@ export class SkinsService extends EventEmitter {
       this.championLocked = false;
       this.selectedSkinId = 0;
       this.selectedChromaId = 0;
+      this.skinsLoaded = false;
       this.emit("selection", this.getSelection());
 
       await this.refreshSkinsAndMaybeApply();
+      // Sans tirage, rien d'autre n'annonce que la liste est arrivee.
+      if (this.skinsLoaded) this.emit("selection", this.getSelection());
     }
 
     // On fait quand même un check manuel de temps en temps via loopTick (2.5s)
@@ -684,6 +691,7 @@ export class SkinsService extends EventEmitter {
     this.championLocked = false;
     this.selectedSkinId = 0;
     this.selectedChromaId = 0;
+    this.skinsLoaded = false;
   }
 
   private async fetchSummonerId() {
@@ -802,6 +810,7 @@ export class SkinsService extends EventEmitter {
       }
 
       this.emitSkinsIfChanged(owned);
+      this.skinsLoaded = true;
 
       if (
         this.autoRollEnabled &&
@@ -1059,6 +1068,7 @@ export class SkinsService extends EventEmitter {
       skinId: number;
       chromaId: number;
       locked: boolean;
+      skinsLoaded: boolean;
     }) => void
   ): this;
   on(event: "icon", fn: (id: number) => void): this;
@@ -1077,6 +1087,7 @@ export class SkinsService extends EventEmitter {
       skinId: number;
       chromaId: number;
       locked: boolean;
+      skinsLoaded: boolean;
     }
   ): boolean;
   emit(event: "icon", id: number): boolean;

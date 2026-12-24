@@ -13,7 +13,7 @@ import { projectRoomForCompanion } from "@/features/companion/projectRoom";
  *
  * Deux sens :
  *   room-state -> projection compacte -> IPC -> sidecar
- *   intention  <- IPC <- sidecar, resolue ici avec l'etat le plus frais
+ *   intention  <- IPC <- sidecar, executee ici avec notre memberToken
  */
 export function CompanionBridgeConnector() {
   /**
@@ -42,15 +42,7 @@ export function CompanionBridgeConnector() {
     const unsubRoom = roomsClient.subscribe(publish);
 
     const unsubAction = companionApi.onAction((action) => {
-      if (action?.type !== "matchTeam") return;
-
-      // La couleur est resolue ICI, avec la room courante — pas celle que le
-      // sidecar avait sous les yeux au moment du clic.
-      const room = roomsClient.getCurrentRoom();
-      const top = room?.synergy?.colors?.[0];
-      if (!top) return;
-
-      roomsClient.requestGroupReroll({ type: "sameColor", color: top.color });
+      if (action?.type === "rerollTeam") roomsClient.requestGroupReroll();
     });
 
     return () => {

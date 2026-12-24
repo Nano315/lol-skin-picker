@@ -104,6 +104,7 @@ const api = {
       skinId: number;
       chromaId: number;
       locked: boolean;
+      skinsLoaded: boolean;
     }) => void
   ) => {
     const listener = (_e: any, sel: any) => cb(sel);

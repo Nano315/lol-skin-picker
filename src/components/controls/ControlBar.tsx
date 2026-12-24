@@ -1,8 +1,11 @@
-import { useState } from "react";
-import { api } from "@/features/api";
 import { cn } from "@/lib/utils";
 import type { OwnedSkin, Selection, ConnectionStatus } from "@/features/types";
-import type { RoomState, GroupSkinOption } from "@/features/roomsClient";
+import {
+  roomsClient,
+  type RoomState,
+  type GroupSkinOption,
+} from "@/features/roomsClient";
+import { teamActionLabel } from "@/features/premade/teamAction";
 import { ColorSuggestionButton } from "./ColorSuggestionButton";
 import RerollActions from "./RerollActions";
 
@@ -14,7 +17,6 @@ type ControlBarProps = {
   onChanged: () => void;
   room?: RoomState;
   isOwner?: boolean;
-  activeRoomColor?: string;
   skinOptions?: GroupSkinOption[];
   isSyncing?: boolean;
   syncProgress?: number;
@@ -26,12 +28,10 @@ type ControlBarProps = {
  *
  * Composé de 2 strates : strip de suggestions (membres uniquement), puis le
  * trio standard Reroll/Skin/Chroma — étendu en layout "diamond" côté owner
- * pour intégrer un CTA "Match Team" (cf. RerollActions). Le CTA reste
- * persistant au gré des recalculs de couleur d'équipe (juste désactivé)
- * pour éviter le shift visuel à chaque tour.
+ * pour intégrer le bouton d'équipe (cf. RerollActions).
  *
  * En solo (Home) on n'utilise pas ControlBar — RerollActions est appelé
- * directement, sans synergy ni propriétaire.
+ * directement, sans bouton d'équipe.
  */
 export default function ControlBar({
   phase,
@@ -41,7 +41,6 @@ export default function ControlBar({
   onChanged,
   room,
   isOwner = false,
-  activeRoomColor,
   skinOptions,
   isSyncing = false,
   suggestColor,
@@ -65,78 +64,16 @@ export default function ControlBar({
     selection.locked === true &&
     !!suggestColor;
 
-  // ---------- Owner-side : Match Team candidates ----------
-  function getSynergyCandidates() {
-    if (!activeRoomColor) return [] as { skinId: number; chromaId: number }[];
-
-    const candidates: { skinId: number; chromaId: number }[] = [];
-    const colorLower = activeRoomColor.toLowerCase();
-
-    if (skinOptions && skinOptions.length > 0) {
-      for (const opt of skinOptions) {
-        if (opt.auraColor === activeRoomColor) {
-          candidates.push({ skinId: opt.skinId, chromaId: opt.chromaId });
-        }
-      }
-      return candidates;
-    }
-
-    for (const skin of skins) {
-      if (skin.chromas) {
-        for (const chroma of skin.chromas) {
-          if (chroma.name.toLowerCase().includes(colorLower)) {
-            candidates.push({ skinId: skin.id, chromaId: chroma.id });
-          }
-        }
-      }
-    }
-    return candidates;
-  }
-
-  const synergyCandidates = getSynergyCandidates();
-
-  const [isMagicLoading, setIsMagicLoading] = useState(false);
-
-  async function handleSynergyReroll() {
-    if (synergyCandidates.length === 0 || isMagicLoading) return;
-    setIsMagicLoading(true);
-
-    try {
-      let pool = synergyCandidates;
-      if (pool.length > 1) {
-        pool = pool.filter(
-          (c) =>
-            c.skinId !== selection.skinId ||
-            c.chromaId !== (selection.chromaId || 0)
-        );
-        if (pool.length === 0) pool = synergyCandidates;
-      }
-
-      const pick = pool[Math.floor(Math.random() * pool.length)];
-
-      await api.setSkin(pick.skinId);
-      if (pick.chromaId !== 0) {
-        await api.setChroma(pick.chromaId);
-      }
-      onChanged();
-      await new Promise((r) => setTimeout(r, 500));
-    } finally {
-      setIsMagicLoading(false);
-    }
-  }
-
-  // synergyAction est défini en owner+room. RerollActions s'occupe de
-  // rendre le CTA "Match Team" en haut du losange et de gérer son état
-  // disabled (couleur absente ou pas de candidats). Le bouton reste donc
-  // toujours visible tant qu'on est owner — cohérent avec la demande de
-  // ne pas faire shifter le layout au gré des recalculs de team color.
-  const synergyAction =
-    isOwner && !!room
+  // ---------- Owner-side : bouton d'équipe ----------
+  const teamAction =
+    isOwner && room
       ? {
-          onClick: () => void handleSynergyReroll(),
-          loading: isMagicLoading,
-          color: activeRoomColor,
-          candidatesCount: synergyCandidates.length,
+          label: teamActionLabel(
+            room,
+            roomsClient.getMemberId(),
+            !notInChampSelect
+          ),
+          onClick: () => roomsClient.requestGroupReroll(),
         }
       : undefined;
 
@@ -168,15 +105,15 @@ export default function ControlBar({
         </div>
       )}
 
-      {/* ---------- Reroll trio (+ Match Team CTA en owner) ---------- */}
+      {/* ---------- Reroll trio (+ bouton d'équipe en owner) ---------- */}
       <RerollActions
         phase={phase}
         status={status}
         selection={selection}
         skins={skins}
         onChanged={onChanged}
-        disabled={isSyncing || isMagicLoading}
-        synergyAction={synergyAction}
+        disabled={isSyncing}
+        teamAction={teamAction}
       />
     </div>
   );

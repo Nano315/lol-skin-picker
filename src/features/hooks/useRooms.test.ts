@@ -15,7 +15,6 @@ vi.mock('../roomsClient', () => ({
     createRoom: vi.fn(),
     joinRoom: vi.fn(),
     leaveRoom: vi.fn(),
-    sendSelection: vi.fn(),
     suggestColor: vi.fn(),
     getMemberId: vi.fn(),
   },
@@ -23,7 +22,6 @@ vi.mock('../roomsClient', () => ({
   RoomState: vi.fn(),
 }));
 
-const mockSelection = { championId: 1, skinId: 1001, chromaId: 0, championAlias: 'MockChampion', locked: false };
 const newRoomState: RoomState = { id: 'room-123', code: 'ABCDEF', members: [], ownerId: 'owner-1' };
 
 describe('useRooms', () => {
@@ -38,7 +36,7 @@ describe('useRooms', () => {
   });
 
   it('should have a null room, no error, and not be loading initially', () => {
-    const { result } = renderHook(() => useRooms(mockSelection));
+    const { result } = renderHook(() => useRooms());
     
     expect(result.current.room).toBeNull();
     expect(result.current.joined).toBe(false);
@@ -54,7 +52,7 @@ describe('useRooms', () => {
         return () => {}; // Return an unsubscribe function
     });
     
-    const { result } = renderHook(() => useRooms(mockSelection));
+    const { result } = renderHook(() => useRooms());
 
     // Mock the createRoom API call
     vi.mocked(roomsClient.createRoom).mockResolvedValue({ room: newRoomState });
@@ -85,7 +83,7 @@ describe('useRooms', () => {
         return () => {};
     });
 
-    const { result } = renderHook(() => useRooms(mockSelection));
+    const { result } = renderHook(() => useRooms());
     vi.mocked(roomsClient.joinRoom).mockResolvedValue({ room: newRoomState });
 
     expect(result.current.isLoading).toBe(false);
@@ -111,7 +109,7 @@ describe('useRooms', () => {
     vi.mocked(roomsClient.subscribe).mockReturnValue(unsubscribeRoom);
     vi.mocked(roomsClient.onError).mockReturnValue(unsubscribeError);
 
-    const { unmount } = renderHook(() => useRooms(mockSelection));
+    const { unmount } = renderHook(() => useRooms());
 
     // Unmount the hook
     unmount();

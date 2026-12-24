@@ -136,12 +136,8 @@ export default function CompanionSidecar() {
         hasChromas={hasChromas}
         onAction={(kind) => void runAction(kind)}
         hotkeys={hotkeys}
-        // Le CTA de groupe n'a de sens que pour l'owner, et seulement quand le
-        // serveur a effectivement trouve une couleur commune.
-        matchTeamColor={
-          room?.inRoom && room.isOwner ? room.synergyColor : null
-        }
-        onMatchTeam={() => void companionApi.sendAction({ type: "matchTeam" })}
+        teamAction={room?.teamAction ?? null}
+        onTeamAction={() => void companionApi.sendAction({ type: "rerollTeam" })}
       />
 
       <Footer
@@ -374,8 +370,8 @@ function Actions({
   hasChromas,
   onAction,
   hotkeys,
-  matchTeamColor,
-  onMatchTeam,
+  teamAction,
+  onTeamAction,
 }: {
   canAct: boolean;
   pending: RerollKind | null;
@@ -383,31 +379,25 @@ function Actions({
   onAction: (kind: RerollKind) => void;
   /** Accelerateurs actifs. Une entree nulle = pas de pastille affichee. */
   hotkeys: CompanionHotkeyMap;
-  /** Couleur dominante si l'utilisateur est owner d'une room, sinon null. */
-  matchTeamColor: string | null;
-  onMatchTeam: () => void;
+  /** Libelle du bouton d'equipe, ou null : pas proprietaire, ou rien a lancer. */
+  teamAction: string | null;
+  onTeamAction: () => void;
 }) {
   return (
     <div className="shrink-0 px-3 pb-3 pt-3">
-      {matchTeamColor && (
+      {teamAction && (
         <button
           type="button"
-          onClick={onMatchTeam}
-          aria-label="Match the team color"
+          onClick={onTeamAction}
           className={cn(
-            "mb-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl",
+            "mb-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl px-3",
             "border border-white/15 bg-white/[0.05] text-[13px] font-bold text-white",
             "transition-colors duration-150 hover:border-white/25 hover:bg-white/[0.09]",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/80"
           )}
         >
-          <Sparkles className="h-4 w-4" aria-hidden />
-          Match Team
-          <span
-            className="h-2.5 w-2.5 rounded-full ring-1 ring-white/50"
-            style={{ background: matchTeamColor }}
-            aria-hidden
-          />
+          <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="truncate">{teamAction}</span>
         </button>
       )}
 

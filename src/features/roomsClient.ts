@@ -120,11 +120,11 @@ class RoomsClient {
   private memberToken: string | null = null;
   private isLeaving = false;
 
-  // Latest match-lock value the renderer asked us to broadcast. Buffered so a
-  // setSkinLock() call placed before the socket finishes connecting (typical
-  // when the user joins/creates a room while already locked) is replayed on
-  // the "connect" handler instead of silently dropped.
-  private pendingLock: boolean | null = null;
+  /**
+   * Dernier etat du joueur, par evenement. Renvoye apres chaque `join-room` :
+   * ce qui part avant la connexion, ou pendant une coupure, n'arrive jamais.
+   */
+  private playerState = new Map<string, object>();
 
   private room: RoomState | null = null;
   private listeners = new Set<(room: RoomState | null) => void>();
@@ -326,10 +326,7 @@ class RoomsClient {
         memberId: this.memberId,
         memberToken: this.memberToken,
       });
-      // Replay the lock state buffered while we were still wiring the socket.
-      // This is what makes "join a room while already locked" actually push
-      // the lock to the server on the very first try.
-      this.flushPendingLock();
+      this.playerState.forEach((data, event) => this.send(event, data));
     });
 
     this.socket.on("disconnect", (reason) => {
@@ -397,7 +394,7 @@ class RoomsClient {
       this.roomId = null;
       this.memberId = null;
       this.memberToken = null;
-      this.pendingLock = null;
+      this.playerState.clear();
       this.emitRoom(null);
       this.socket?.disconnect();
       this.socket = null;
@@ -422,44 +419,48 @@ class RoomsClient {
       this.roomId = null;
       this.memberId = null;
       this.memberToken = null;
-      this.pendingLock = null;
+      this.playerState.clear();
       this.emitRoom(null);
       log.info("[roomsClient] Left room", { reason: "manual" });
     }
   }
 
-  sendSelection(selection: Selection) {
+  private send(event: string, data: object) {
     try {
-      if (!this.socket || !this.roomId || !this.memberId || !this.memberToken) return;
-      this.socket.emit("update-selection", {
+      if (!this.socket?.connected || !this.roomId || !this.memberId || !this.memberToken) return;
+      this.socket.emit(event, {
         roomId: this.roomId,
         memberId: this.memberId,
         memberToken: this.memberToken,
-        championId: selection.championId,
-        championAlias: selection.championAlias,
-        skinId: selection.skinId,
-        chromaId: selection.chromaId,
+        ...data,
       });
     } catch (err) {
-      log.error('[roomsClient] Error sending selection', err);
+      log.error(`[roomsClient] Error sending ${event}`, err);
     }
   }
 
-  /** Envoi de TOUTES les options skin/chroma pour le champion lock. */
+  private sendPlayerState(event: string, data: object) {
+    if (!this.isJoined()) return;
+    this.playerState.set(event, data);
+    this.send(event, data);
+  }
+
+  sendSelection(selection: Selection) {
+    this.sendPlayerState("update-selection", {
+      championId: selection.championId,
+      championAlias: selection.championAlias,
+      skinId: selection.skinId,
+      chromaId: selection.chromaId,
+    });
+  }
+
+  /**
+   * Envoi de TOUTES les options skin/chroma pour le champion lock. Pas garde
+   * pour les reconnexions : le champion a pu changer entre-temps.
+   * `OwnedOptionsConnector` renvoie sa reponse si la room l'attend encore.
+   */
   sendOwnedOptions(payload: OwnedOptionsPayload) {
-    try {
-      if (!this.socket || !this.roomId || !this.memberId || !this.memberToken) return;
-      this.socket.emit("owned-options", {
-        roomId: this.roomId,
-        memberId: this.memberId,
-        memberToken: this.memberToken,
-        championId: payload.championId,
-        championAlias: payload.championAlias,
-        options: payload.options,
-      });
-    } catch (err) {
-      log.error('[roomsClient] Error sending owned options', err);
-    }
+    this.send("owned-options", payload);
   }
 
   applySkinLineSynergy(skinLineId: number) {
@@ -476,36 +477,9 @@ class RoomsClient {
     }
   }
 
-  /**
-   * Broadcast the current match-lock state to the room. Buffered until the
-   * socket is connected — the connector can call this freely the moment a
-   * room exists (REST join), even before `connect()` has wired the socket.
-   * Latest call wins.
-   */
+  /** Broadcast the current match-lock state to the room. */
   setSkinLock(locked: boolean) {
-    if (!this.roomId || !this.memberId || !this.memberToken) return;
-    this.pendingLock = !!locked;
-    this.flushPendingLock();
-  }
-
-  private flushPendingLock() {
-    if (this.pendingLock === null) return;
-    if (!this.socket || !this.socket.connected) return;
-    if (!this.roomId || !this.memberId || !this.memberToken) return;
-
-    const locked = this.pendingLock;
-    this.pendingLock = null;
-
-    try {
-      this.socket.emit("set-skin-lock", {
-        roomId: this.roomId,
-        memberId: this.memberId,
-        memberToken: this.memberToken,
-        locked,
-      });
-    } catch (err) {
-      log.error('[roomsClient] Error sending skin lock state', err);
-    }
+    this.sendPlayerState("set-skin-lock", { locked });
   }
 
   /**
@@ -528,17 +502,15 @@ class RoomsClient {
     }
   }
 
-  requestGroupReroll(payload: { type: "sameColor"; color: string; skinLineId?: number; sourceMemberId?: string }) {
+  /** Sans `payload`, le serveur choisit un des themes les plus partages. */
+  requestGroupReroll(payload?: { type: "sameColor"; color: string; skinLineId?: number; sourceMemberId?: string }) {
     try {
       if (!this.socket || !this.roomId || !this.memberId || !this.memberToken) return;
       this.socket.emit("request-group-reroll", {
         roomId: this.roomId,
         memberId: this.memberId,
         memberToken: this.memberToken,
-        type: payload.type,
-        color: payload.color,
-        skinLineId: payload.skinLineId,
-        sourceMemberId: payload.sourceMemberId,
+        ...payload,
       });
     } catch (err) {
       log.error('[roomsClient] Error requesting group reroll', err);

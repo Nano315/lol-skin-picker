@@ -10,6 +10,7 @@ import { MatchLockSyncConnector } from "./MatchLockSyncConnector";
 import { MatchLockBridge } from "@/features/matchLock/MatchLockBridge";
 import { CompanionBridgeConnector } from "./CompanionBridgeConnector";
 import { OwnedOptionsConnector } from "./OwnedOptionsConnector";
+import { RoomSyncConnector } from "./RoomSyncConnector";
 import { TelemetryConsentModal } from "@/components/TelemetryConsentModal";
 import { WelcomeFlow } from "@/components/onboarding/WelcomeFlow";
 import { useTelemetryConsent } from "@/features/hooks/useTelemetryConsent";
@@ -144,9 +145,10 @@ export default function AppShell() {
       )}
       <RoomsClientConnector />
       <IdentityConnector />
-      {/* Alimente la synergie cote serveur. Ici et pas dans /premade : le
-          calcul doit survivre a la navigation, sinon rejoindre une room puis
-          changer de page desactive silencieusement toute la synergie. */}
+      {/* Synchro de la room. Ici et pas dans /premade : elle doit survivre a la
+          navigation, sinon changer de page coupe silencieusement le joueur de
+          son equipe. */}
+      <RoomSyncConnector />
       <OwnedOptionsConnector />
       {/* Recoit les bascules du lock venues du sidecar. Doit rester AVANT
           MatchLockSyncConnector dans l'ordre de montage : c'est ce dernier qui

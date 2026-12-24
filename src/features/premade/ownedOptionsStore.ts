@@ -7,7 +7,7 @@ import type { GroupSkinOption } from "@/features/roomsClient";
  * Ce calcul vivait dans un `useEffect` de `Premade.tsx`, donc il ne tournait
  * que si la route /premade etait montee. Un utilisateur qui rejoignait une room
  * puis naviguait ailleurs n'envoyait jamais ses options au serveur : pas de
- * synergie, pas de Match Team, et aucune erreur pour le signaler. Le sidecar de
+ * synergie, pas de combinaison, et aucune erreur pour le signaler. Le sidecar de
  * draft rendait le cas courant, puisqu'il donne l'impression qu'on n'a plus
  * besoin de la fenetre principale.
  *

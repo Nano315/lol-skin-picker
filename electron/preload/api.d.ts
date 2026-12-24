@@ -74,6 +74,7 @@ declare global {
         skinId: number;
         chromaId: number;
         locked: boolean;
+        skinsLoaded: boolean;
       }>;
       onSelection: (
         cb: (s: {
@@ -82,6 +83,7 @@ declare global {
           skinId: number;
           chromaId: number;
           locked: boolean;
+          skinsLoaded: boolean;
         }) => void
       ) => Unsub;
 
@@ -240,6 +242,8 @@ declare global {
     synergyCount: number;
     /** Nb de membres ayant soumis leurs options — denominateur du badge. */
     readyCount: number;
+    /** Libelle du bouton d'equipe, ou null s'il n'y a rien a lancer. */
+    teamAction: string | null;
   }
 
   interface CompanionRoomMember {
@@ -255,12 +259,11 @@ declare global {
   }
 
   /**
-   * Le sidecar demande une intention, jamais une valeur : c'est la fenetre
-   * principale qui resout la couleur dominante au moment d'agir. Transmettre
-   * la couleur depuis le sidecar aurait ouvert une course — le sidecar peut
-   * avoir une synergie d'il y a deux secondes.
+   * Le sidecar demande une intention, jamais une valeur : c'est le serveur qui
+   * choisit le theme au moment d'agir. Le transmettre depuis le sidecar
+   * ouvrirait une course — il peut avoir une synergie d'il y a deux secondes.
    */
-  type CompanionAction = { type: "matchTeam" };
+  type CompanionAction = { type: "rerollTeam" };
 
   /**
    * Accelerateur enregistre pour chaque action, ou `null` si l'OS l'a refuse

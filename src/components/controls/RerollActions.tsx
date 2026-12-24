@@ -35,21 +35,12 @@ type RerollActionsProps = {
    */
   disabled?: boolean;
   /**
-   * Mode multi (owner only) : ajoute un CTA "Match Team" empilé directement
-   * au-dessus du Reroll central (même largeur, même style compact), avec
-   * Skin/Chroma sur les flancs de la rangée Reroll. Le bouton reste
-   * persistant — juste désactivé quand pas de couleur active ou pas de
-   * skin matchant — pour éviter le shift de layout au gré des recalculs
-   * de team color.
+   * Mode multi (owner only) : bouton d'équipe empilé directement au-dessus du
+   * Reroll central (même largeur, même style compact), avec Skin/Chroma sur les
+   * flancs de la rangée Reroll. `label` null = rien à lancer : le bouton reste
+   * en place, désactivé, pour éviter le shift de layout.
    */
-  synergyAction?: {
-    onClick: () => void;
-    loading: boolean;
-    /** Hex de la couleur active. Si undefined → bouton inactif. */
-    color?: string;
-    /** Nb de skins matchant la couleur active. 0 → bouton inactif. */
-    candidatesCount: number;
-  };
+  teamAction?: { label: string | null; onClick: () => void };
 };
 
 /**
@@ -61,16 +52,14 @@ type RerollActionsProps = {
  *
  * Layout "stacked CTA" (multi-owner) :
  *
- *                [ ── Match Team ●── ]
+ *                [ ── Reroll team ── ]
  *   [ Skin only ] [ ──── Reroll ──── ] [ Chroma only ]
  *
- * Les 2 CTA (Match Team, Reroll) sont superposés au centre, même largeur
+ * Les 2 CTA (Reroll team, Reroll) sont superposés au centre, même largeur
  * (col 2 = 2fr) et même style `compact`. Les secondaires (col 1, col 3)
  * spannent les 2 rangées avec `self-center` : leur centre vertical
  * s'aligne pile sur le milieu du gap entre les CTA, ce qui équilibre
  * l'optique du losange tout en gardant leurs dimensions standard.
- * Match Team reste persistant (juste désactivé) pour éviter le shift de
- * layout au gré des recalculs de team color.
  *
  * Raccourcis clavier : Space = both, S = skin only, C = chroma only.
  */
@@ -81,7 +70,7 @@ export default function RerollActions({
   skins,
   onChanged,
   disabled: externallyDisabled = false,
-  synergyAction,
+  teamAction,
 }: RerollActionsProps) {
   const reduced = useReducedMotion();
   const { locked: matchLocked } = useMatchLock();
@@ -166,11 +155,34 @@ export default function RerollActions({
     ? "Match locked — unlock to reroll"
     : null;
 
+  const teamButton = teamAction && (
+    <CTAAction
+      compact
+      className="col-start-2 row-start-1"
+      icon={<Sparkles className="h-5 w-5" aria-hidden />}
+      title={teamAction.label ?? "Reroll team"}
+      subtitle={
+        teamAction.label
+          ? "New shared theme for everyone ready"
+          : "No shared theme"
+      }
+      onClick={teamAction.onClick}
+      loading={false}
+      disabled={!teamAction.label || externallyDisabled || !!loading}
+      reduced={!!reduced}
+    />
+  );
+
   if (statusMessage) {
     return (
-      <div className="flex min-h-[84px] w-full items-center justify-center gap-2 text-sm text-muted">
-        {!isConnected && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-        <span>{statusMessage}</span>
+      <div className="flex min-h-[84px] w-full flex-col items-center justify-center gap-4 text-sm text-muted">
+        <div className="flex items-center gap-2">
+          {!isConnected && (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          )}
+          <span>{statusMessage}</span>
+        </div>
+        {teamAction?.label && teamButton}
       </div>
     );
   }
@@ -215,45 +227,10 @@ export default function RerollActions({
   } as const;
 
   // ---------- Stacked CTA layout (multi-owner) ----------
-  if (synergyAction) {
-    const hasColor = !!synergyAction.color;
-    const hasCandidates = synergyAction.candidatesCount > 0;
-    const synergyDisabled =
-      !hasColor || !hasCandidates || externallyDisabled || !!loading;
-
-    const synergySubtitle = !hasColor
-      ? "No active team color"
-      : !hasCandidates
-      ? "No matching skin owned"
-      : "Sync to the team color";
-
+  if (teamButton) {
     return (
       <div className="grid grid-cols-[1fr_2fr_1fr] items-stretch gap-3">
-        {/* Row 1, col 2 : Match Team (au-dessus de Reroll) */}
-        <CTAAction
-          compact
-          className="col-start-2 row-start-1"
-          icon={<Sparkles className="h-5 w-5" aria-hidden />}
-          title="Match Team"
-          subtitle={synergySubtitle}
-          badge={
-            <span
-              className="ml-auto h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/40"
-              style={{
-                background: hasColor
-                  ? synergyAction.color
-                  : "rgba(255,255,255,0.25)",
-              }}
-              aria-hidden
-            />
-          }
-          onClick={synergyAction.onClick}
-          loading={synergyAction.loading}
-          disabled={synergyDisabled}
-          reduced={!!reduced}
-          tooltip="Pick a skin/chroma matching the team's active color"
-          ariaLabel="Match team combo"
-        />
+        {teamButton}
 
         {/* Skin/Chroma spannent les 2 rangées + self-center : leur centre
             vertical s'aligne sur le milieu du gap entre les 2 CTA centraux. */}

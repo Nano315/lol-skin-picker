@@ -4,6 +4,8 @@ export type Selection = {
   skinId: number;
   chromaId: number;
   locked: boolean;
+  /** Les skins de ce champion sont connus : une liste vide veut dire "aucun". */
+  skinsLoaded?: boolean;
 };
 
 // LCU Identity & Friends types

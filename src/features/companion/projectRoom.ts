@@ -1,4 +1,5 @@
 import type { RoomState } from "@/features/roomsClient";
+import { teamActionLabel } from "@/features/premade/teamAction";
 import { displayName } from "@/features/utils/displayText";
 
 /**
@@ -22,10 +23,11 @@ export function projectRoomForCompanion(
   // entree est la synergie dominante.
   const top = room.synergy?.colors?.[0] ?? null;
   const inSynergy = new Set(top?.members ?? []);
+  const isOwner = !!selfId && room.ownerId === selfId;
 
   return {
     inRoom: true,
-    isOwner: !!selfId && room.ownerId === selfId,
+    isOwner,
     members: (room.members ?? []).map((m) => ({
       id: m.id,
       // Borne ici, une fois, plutot qu'a l'affichage : c'est la valeur bornee
@@ -41,5 +43,7 @@ export function projectRoomForCompanion(
     synergyColor: top?.color ?? null,
     synergyCount: top?.members.length ?? 0,
     readyCount: (room.members ?? []).filter((m) => m.isReady).length,
+    // Le sidecar n'est ouvert que pendant la selection des champions.
+    teamAction: isOwner ? teamActionLabel(room, selfId, true) : null,
   };
 }

@@ -106,6 +106,13 @@ export function RoomMemberCard({
           <span className="room-member-name" title={member!.name}>
             {displayName(member!.name)}
           </span>
+          {member!.isReady &&
+            member!.championId > 0 &&
+            member!.options?.length === 0 && (
+              <span className="block text-[11px] text-white/80">
+                No skin for this champion
+              </span>
+            )}
         </div>
       ) : (
         <div className="room-member-placeholder">Empty slot</div>

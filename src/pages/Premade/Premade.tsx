@@ -71,9 +71,7 @@ export function PremadePage() {
     suggestColor,
     suggestedColorsMap,
     clearSuggestions,
-    lastGroupCombo,
-    clearGroupCombo,
-  } = useRooms(selection);
+  } = useRooms();
   const [code, setCode] = useState("");
   // Pending kick target: when set, the confirmation modal is open. Cleared on
   // cancel or after the kick socket call fires. Tracks the full RoomMember so
@@ -152,28 +150,14 @@ export function PremadePage() {
   const [activeSkinLineId, setActiveSkinLineId] = useState<number | null>(null);
   const [activeChromaColor, setActiveChromaColor] = useState<string | null>(null);
 
-  // Show toast and flash when group combo is applied
-  useEffect(() => {
-    if (lastGroupCombo) {
-      const currentMemberId = roomsClient.getMemberId();
-      const isMySuggestion = lastGroupCombo.sourceMemberId === currentMemberId;
-
-      const isSkinLine = lastGroupCombo.type === "skinLine";
-      showToast({
-        type: isMySuggestion ? "success" : "info",
-        message: isMySuggestion
-          ? "Your suggestion was accepted!"
-          : isSkinLine
-            ? `Team syncing on ${lastGroupCombo.skinLineName ?? "skin line"}!`
-            : "Team syncing on color!",
-        duration: 3000,
-      });
-      if (lastGroupCombo.color) {
-        setShowSyncFlash(lastGroupCombo.color);
-      }
-      clearGroupCombo();
-    }
-  }, [lastGroupCombo, showToast, clearGroupCombo]);
+  // RoomSyncConnector applique la combinaison et l'annonce ; ici, le seul halo.
+  useEffect(
+    () =>
+      roomsClient.onGroupCombo(({ color }) => {
+        if (color) setShowSyncFlash(color);
+      }),
+    []
+  );
 
   const isConnected = status === "connected";
   const summonerName = useSummonerName(status);
@@ -353,28 +337,6 @@ export function PremadePage() {
       .sort((a, b) => b.members.length - a.members.length);
   }, [room?.synergy?.colors, room?.members, activeSkinLineId]);
 
-  // -> Appliquer le combo quand le serveur en choisit un
-  useEffect(() => {
-    if (!room) return;
-
-    // On s'identifie par memberId, jamais par pseudo : ce chemin declenche une
-    // ECRITURE sur le client League. Deux membres homonymes dans la meme room
-    // faisaient appliquer le pick de l'un a l'autre — et permettaient donc de
-    // contourner le match lock de sa victime.
-    const selfId = roomsClient.getMemberId();
-    if (!selfId) return;
-
-    const unsubscribe = roomsClient.onGroupCombo((payload) => {
-      const pick = payload.picks.find((p) => p.memberId === selfId);
-      if (!pick) return;
-
-      const finalId = pick.chromaId || pick.skinId;
-      api.applySkinId(finalId);
-    });
-
-    return unsubscribe;
-  }, [room]);
-
   const handleCopyCode = () => {
     if (!room?.code) return;
 
@@ -402,18 +364,6 @@ export function PremadePage() {
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1200);
   };
-
-  const activeRoomColor = useMemo(() => {
-    if (!room?.synergy?.colors || !skinOptions.length) return undefined;
-    const currentOption = skinOptions.find(
-      (o) => o.skinId === selection.skinId && o.chromaId === selection.chromaId,
-    );
-    if (!currentOption?.auraColor) return undefined;
-    const synergy = room.synergy.colors.find(
-      (c) => c.color === currentOption.auraColor,
-    );
-    return synergy ? synergy.color : undefined;
-  }, [room, skinOptions, selection.skinId, selection.chromaId]);
 
   // Track skinergy matches
   const prevSynergyCountRef = useRef(0);
@@ -765,7 +715,6 @@ export function PremadePage() {
                     onChanged={() => api.getSelection().then(setSelection)}
                     room={room ?? undefined}
                     isOwner={isOwner || false}
-                    activeRoomColor={activeRoomColor}
                     skinOptions={skinOptions}
                     isSyncing={isSyncing}
                     syncProgress={syncProgress}

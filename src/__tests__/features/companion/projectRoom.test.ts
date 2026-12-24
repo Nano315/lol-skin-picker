@@ -104,6 +104,13 @@ describe("projectRoomForCompanion", () => {
       expect(projectRoomForCompanion(withSynergy, "m1")?.readyCount).toBe(2);
     });
 
+    it("ne propose le bouton d'equipe qu'au proprietaire", () => {
+      expect(projectRoomForCompanion(withSynergy, "m1")?.teamAction).toBe(
+        "Start without player-m3"
+      );
+      expect(projectRoomForCompanion(withSynergy, "m2")?.teamAction).toBeNull();
+    });
+
     it("reste neutre quand aucune synergie n'est trouvee", () => {
       const state = projectRoomForCompanion(room(), "m1");
       expect(state?.synergyColor).toBeNull();

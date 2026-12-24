@@ -43,13 +43,10 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 
 - **Join a room with a six-character code** (e.g. `ABC123`), or send a direct invitation to an online friend.
 - **Live team dashboard** — every teammate's current pick updates in real time as they change it.
-- **Three sync modes**, controlled by the room owner:
-  - **Chromas** — coordinate by shared chroma color. The server finds the tightest color match across everyone's owned pool.
-  - **Skins** — coordinate by shared Skin Line (e.g. everyone Star Guardian, everyone PROJECT). Chromas reset to base for visual consistency.
-  - **Both** *(default)* — try Skin Line first, fall back to color harmony if no common line exists.
-- **Auto-Apply** — once every member has locked a champion and submitted their available options, the app automatically applies a coordinated combination (5 s cooldown, respects the active sync mode).
+- **Shared themes** — a chroma color, or a Skin Line (e.g. everyone Star Guardian, everyone PROJECT; chromas reset to base for visual consistency).
+- **Auto-Apply** — once every member has locked a champion, the app applies one of the themes the most teammates can wear, Skin Lines first on a tie. Teammates who own no skin for their champion don't hold the others back, and the owner can *Start without* someone who isn't playing.
 - **Synergy panel + Combination Builder** *(owner-only)* — browse every viable Skin Line match with member coverage and combination counts, preview each teammate's splash art, randomize within the synergy, apply with a single click.
-- **Synergy history** — the last three applied synergies (colors and skin lines tracked separately) are excluded from auto-picks to avoid repetition.
+- **Synergy history** — the last three applied synergies (colors and skin lines tracked separately) are skipped when another one suits as many players.
 
 ### Social
 
@@ -76,7 +73,7 @@ The home screen is a responsive Bento-style grid:
 1. **Preview card** — full-size splash art of the current skin/chroma with a glow tinted from the chroma's dominant color.
 2. **Details card** — live LCU state: gameflow phase, champion alias, active skin and chroma names.
 3. **Actions card** — context-aware controls. Reroll buttons in solo mode, group synergy controls in a room.
-4. **Rooms tab** — manage the squad, copy the invite code, pick the sync mode, browse Skin Line synergy cards, step through the Combination Builder.
+4. **Rooms tab** — manage the squad, copy the invite code, browse Skin Line synergy cards, step through the Combination Builder.
 
 ---
 
@@ -109,7 +106,7 @@ The home screen is a responsive Bento-style grid:
   - `rooms` — created on demand, handles room state and synergy computation.
   - `identity` — permanent, handles presence and direct invitations with infinite auto-reconnect.
 - Client emits `update-selection` on every skin change; server broadcasts `room-state` updates to the rest of the room.
-- Server computes **color synergies** and **Skin Line synergies** in parallel and broadcasts both; the active sync mode decides which is applied.
+- Server computes **color synergies** and **Skin Line synergies** in parallel and broadcasts both; the one shared by the most members is applied.
 - A `CLIENT_VERSION` is sent on every handshake so the backend can gate incompatible clients.
 
 ### Data sources
@@ -207,7 +204,7 @@ MIT — see [LICENSE](LICENSE).
 
 1. **Launch the LoL Client**, then launch Skin Picker. The app connects automatically.
 2. **Solo:** lock a champion in champ select. Use the *Reroll* buttons or let *Auto-roll* decide. Visit the *Library* tab to curate which skins and chromas the random can pick from per champion, or click the inline ✘ button on the live preview to exclude the displayed variant.
-3. **Premade:** open the *Premade* tab, create a room and share the code (or invite a friend directly from the friends list). Once everyone has locked in, *Auto-Apply* coordinates the team based on the selected sync mode. As room owner, refine the result via the *Synergy Panel* or the step-by-step *Combination Builder*.
+3. **Premade:** open the *Premade* tab, create a room and share the code (or invite a friend directly from the friends list). Once everyone has locked in, *Auto-Apply* coordinates the team. As room owner, press *Reroll team* for another shared theme, or refine the result via the *Synergy Panel* or the step-by-step *Combination Builder*.
 4. **Hold your skin:** click the floating cadenas in the bottom corner to lock for a single game — others in the room see a small badge on your card and the owner's apply paths skip you. The lock auto-resets when the game ends.
 
 Enjoy 💙

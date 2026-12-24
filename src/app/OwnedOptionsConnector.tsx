@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { computeChromaColor } from "@/features/chromaColor";
 import { ownedOptionsStore } from "@/features/premade/ownedOptionsStore";
-import { roomsClient, type GroupSkinOption } from "@/features/roomsClient";
+import {
+  roomsClient,
+  type GroupSkinOption,
+  type OwnedOptionsPayload,
+} from "@/features/roomsClient";
 import { colorCache } from "@/features/utils/colorCache";
 import { useConnection } from "@/features/hooks/useConnection";
 import { useOwnedSkins } from "@/features/hooks/useOwnedSkins";
-import { useSelection } from "@/features/hooks/useSelection";
+import { useRoomSelection } from "@/features/hooks/useRoomSelection";
 
 /** Laisse le temps aux rerolls rapides de se stabiliser avant de tout recalculer. */
 const DEBOUNCE_MS = 300;
@@ -15,28 +19,28 @@ const DEBOUNCE_MS = 300;
  * les envoie au serveur de rooms.
  *
  * Deplace depuis `Premade.tsx` : ce calcul alimente la synergie cote serveur,
- * donc il conditionne Match Team, les badges de couleur et l'auto-apply. Tant
+ * donc il conditionne la combinaison d'equipe et les badges de couleur. Tant
  * qu'il vivait dans la page, rejoindre une room puis naviguer vers Solo
  * suffisait a le neutraliser en silence — et le sidecar de draft, qui masque la
  * fenetre principale, rendait ce scenario courant.
  *
- * `joined` est lu sur `roomsClient` et non sur `useRooms` : ce hook porte son
- * propre etat et ses propres effets, l'instancier une seconde fois ici
- * dupliquerait ses envois.
+ * Repond toujours, meme avec une liste vide : le serveur attend la reponse de
+ * chacun, et un joueur sans skin qui se taisait bloquait toute l'equipe.
  */
 export function OwnedOptionsConnector() {
   const { status } = useConnection();
-  const [selection] = useSelection();
+  const selection = useRoomSelection();
   const skins = useOwnedSkins();
-  const joined = useSyncExternalStore(
-    useCallback((cb: () => void) => roomsClient.subscribe(cb), []),
-    useCallback(() => roomsClient.isJoined(), [])
-  );
+
+  const joined = selection !== null;
+  const championId = selection?.championId ?? 0;
+  const championAlias = selection?.championAlias ?? "";
+  const skinsLoaded = selection?.skinsLoaded ?? false;
 
   const isConnected = status === "connected";
 
   useEffect(() => {
-    if (!joined || !isConnected || !selection.championId || !skins?.length) {
+    if (!joined || !isConnected || !championId || !skinsLoaded) {
       // Hors room ou sans champion verrouille, un resultat conserve ne
       // correspondrait plus a rien — et serait relaye tel quel au sidecar.
       if (!joined) ownedOptionsStore.reset();
@@ -44,6 +48,16 @@ export function OwnedOptionsConnector() {
     }
 
     let isMounted = true;
+    let answer: OwnedOptionsPayload | null = null;
+
+    // Filet de securite : si le serveur nous attend encore pour ce champion
+    // alors que la reponse est prete, c'est qu'elle s'est perdue.
+    const unsubscribe = roomsClient.subscribe((room) => {
+      const me = room?.members.find((m) => m.id === roomsClient.getMemberId());
+      if (answer && me?.isReady === false && me.championId === answer.championId) {
+        roomsClient.sendOwnedOptions(answer);
+      }
+    });
 
     /**
      * Une seule requete de skin line par skin, partagee par tous ses chromas.
@@ -102,23 +116,18 @@ export function OwnedOptionsConnector() {
       try {
         const computations: Array<{ skinId: number; chromaId: number }> = [];
         for (const s of skins) {
-          if (s.championId !== selection.championId) continue;
+          if (s.championId !== championId) continue;
           computations.push({ skinId: s.id, chromaId: 0 });
           for (const c of s.chromas) {
             computations.push({ skinId: s.id, chromaId: c.id });
           }
         }
 
-        if (computations.length === 0) {
-          ownedOptionsStore.patch({ options: [] });
-          return;
-        }
-
         let completed = 0;
 
         const promises = computations.map(async ({ skinId, chromaId }) => {
           const result = await computeOptionWithCache(
-            selection.championId,
+            championId,
             skinId,
             chromaId
           );
@@ -143,13 +152,8 @@ export function OwnedOptionsConnector() {
           .filter((opt): opt is GroupSkinOption => opt !== null);
 
         ownedOptionsStore.patch({ options });
-        if (options.length > 0) {
-          roomsClient.sendOwnedOptions({
-            championId: selection.championId,
-            championAlias: selection.championAlias,
-            options,
-          });
-        }
+        answer = { championId, championAlias, options };
+        roomsClient.sendOwnedOptions(answer);
       } finally {
         if (isMounted) {
           ownedOptionsStore.patch({ isSyncing: false, progress: 100 });
@@ -162,11 +166,13 @@ export function OwnedOptionsConnector() {
     return () => {
       isMounted = false;
       clearTimeout(debounceTimer);
+      unsubscribe();
     };
   }, [
     joined,
-    selection.championId,
-    selection.championAlias,
+    championId,
+    championAlias,
+    skinsLoaded,
     isConnected,
     skins,
   ]);

@@ -5,6 +5,8 @@ const lol = vi.hoisted(() => ({
   champion: 0,
   inSession: false,
   selectedSkinId: 0,
+  owned: true,
+  skinsDown: false,
   patches: [] as number[],
 }));
 
@@ -20,12 +22,13 @@ vi.mock("../../utils/lcuFetch", () => ({
     const notFound = reply({ errorCode: "RESOURCE_NOT_FOUND" }, 404);
     if (url.endsWith("/current-summoner")) return reply({ summonerId: 1 });
     if (url.endsWith("/skins")) {
+      if (lol.skinsDown) return notFound;
       const base = lol.champion * 1000;
       return reply(
         [base, base + 1, base + 2].map((id) => ({
           id,
           name: `Skin ${id}`,
-          owned: true,
+          owned: lol.owned,
         }))
       );
     }
@@ -88,6 +91,8 @@ describe("SkinsService", () => {
       champion: 0,
       inSession: false,
       selectedSkinId: 0,
+      owned: true,
+      skinsDown: false,
       patches: [],
     });
     Object.assign(alias, { known: true, load: () => Promise.resolve() });
@@ -152,6 +157,27 @@ describe("SkinsService", () => {
     expect(champions).toEqual([]);
     skins.onPhase("ChampSelect");
     expect(champions).toEqual([0]);
+  });
+
+  it("dit quand les skins sont connus, meme si le joueur n'en a aucun", async () => {
+    const loaded: boolean[] = [];
+    skins.on("selection", (s) => loaded.push(s.skinsLoaded));
+
+    lol.owned = false;
+    await lock(AHRI);
+    expect(loaded.pop()).toBe(true);
+
+    await endSelection("Lobby", "ChampSelect");
+    expect(loaded.pop()).toBe(false);
+  });
+
+  it("ne conclut pas « aucun skin » quand LoL refuse de les donner", async () => {
+    lol.skinsDown = true;
+    await lock(AHRI);
+    expect(skins.getSelection()).toMatchObject({
+      championId: AHRI,
+      skinsLoaded: false,
+    });
   });
 
   it("enregistre le skin joue, alors que la selection a deja disparu", async () => {
