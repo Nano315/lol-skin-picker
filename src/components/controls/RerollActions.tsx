@@ -50,12 +50,12 @@ export default function RerollActions({
 
   const canInteract = canReroll(selection.roll) && !kept;
 
+  const canRerollChroma = !!selection.canRerollChroma;
   const currentSkin = skins.find((s) => s.id === selection.skinId);
-  const hasChromas = (currentSkin?.chromas?.length ?? 0) > 0;
 
   const { pending, run: runAction } = useRerollAction({
     canAct: canInteract,
-    hasChromas,
+    canRerollChroma,
     onChanged,
   });
 
@@ -93,7 +93,7 @@ export default function RerollActions({
       } else if (e.code === "KeyS") {
         e.preventDefault();
         void runAction("skin");
-      } else if (e.code === "KeyC" && hasChromas) {
+      } else if (e.code === "KeyC" && canRerollChroma) {
         e.preventDefault();
         void runAction("chroma");
       }
@@ -101,7 +101,7 @@ export default function RerollActions({
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [hasChromas, runAction]);
+  }, [canRerollChroma, runAction]);
 
   const blocked = !canInteract || !!pending;
 
@@ -147,9 +147,13 @@ export default function RerollActions({
         icon={<Palette className="h-4 w-4" aria-hidden />}
         onClick={() => void runAction("chroma")}
         loading={pending === "chroma"}
-        disabled={blocked || !hasChromas}
+        disabled={blocked || !canRerollChroma}
         title={
-          hasChromas ? "New chroma for this skin" : "This skin has no chromas"
+          canRerollChroma
+            ? "New chroma for this skin"
+            : currentSkin?.chromas.length
+              ? "You excluded its other chromas"
+              : "This skin has no chromas"
         }
         aria-label="Reroll chroma"
         aria-keyshortcuts="C"

@@ -64,7 +64,7 @@ export default function CompanionSidecar() {
   const activeSkin = skins.find((s) => s.id === selection.skinId);
   const chromas = activeSkin?.chromas ?? [];
   const activeChroma = chromas.find((c) => c.id === selection.chromaId);
-  const hasChromas = chromas.length > 0;
+  const canRerollChroma = !!selection.canRerollChroma;
   const canRoll =
     status === "connected" && canReroll(selection.roll) && !matchLocked;
 
@@ -74,7 +74,7 @@ export default function CompanionSidecar() {
 
   const { pending, run: runAction } = useRerollAction({
     canAct: canRoll,
-    hasChromas,
+    canRerollChroma,
     onChanged: refreshSelection,
   });
 
@@ -109,7 +109,7 @@ export default function CompanionSidecar() {
           />
         </div>
 
-        {hasChromas && (
+        {chromas.length > 0 && (
           <div className="shrink-0 px-3 pt-3">
             <ChromaBalls
               championId={selection.championId}
@@ -130,7 +130,7 @@ export default function CompanionSidecar() {
         // ne sert qu'a griser les boutons.
         canAct={canRoll && !pending}
         pending={pending}
-        hasChromas={hasChromas}
+        canRerollChroma={canRerollChroma}
         onAction={(kind) => void runAction(kind)}
         hotkeys={hotkeys}
         teamAction={room?.teamAction ?? null}
@@ -312,7 +312,7 @@ function TeamStrip({ room }: { room: CompanionRoomState }) {
 function Actions({
   canAct,
   pending,
-  hasChromas,
+  canRerollChroma,
   onAction,
   hotkeys,
   teamAction,
@@ -320,7 +320,7 @@ function Actions({
 }: {
   canAct: boolean;
   pending: RerollKind | null;
-  hasChromas: boolean;
+  canRerollChroma: boolean;
   onAction: (kind: RerollKind) => void;
   /** Accelerateurs actifs. Une entree nulle = pas de pastille affichee. */
   hotkeys: CompanionHotkeyMap;
@@ -388,7 +388,7 @@ function Actions({
           icon={<Palette className="h-3.5 w-3.5" aria-hidden />}
           shortcut={hotkeys.chroma}
           spinning={pending === "chroma"}
-          disabled={!canAct || !hasChromas}
+          disabled={!canAct || !canRerollChroma}
           onClick={() => onAction("chroma")}
         />
       </div>

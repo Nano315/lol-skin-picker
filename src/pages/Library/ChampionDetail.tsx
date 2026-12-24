@@ -1,12 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import {
-  ChevronDown,
-  ChevronUp,
-  Sparkles,
-  RotateCcw,
-  Trophy,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, RotateCcw, Trophy } from "lucide-react";
 import {
   GlassCard,
   Reveal,
@@ -14,99 +9,46 @@ import {
   Button,
   Toggle,
 } from "@/components/ui";
-import { useChampionSkins } from "@/features/championLibrary/useChampionLibrary";
-import { useChampionExclusions } from "@/features/exclusions/useExclusions";
-import { useToast } from "@/features/hooks/useToast";
+import {
+  useChampionSkins,
+  type OwnedChampion,
+  type OwnedSkin,
+} from "@/features/championLibrary/useChampionLibrary";
 import { api } from "@/features/api";
 import { extractChromaColor } from "@/features/utils/displayText";
 import { championArtUrl, skinIndexOf } from "@/features/utils/championArt";
 import { cn } from "@/lib/utils";
-import type { OwnedChampion } from "@/features/championLibrary/useChampionLibrary";
+import { rollPool } from "../../../electron/utils/rollPool";
 
 interface Props {
-  champion: OwnedChampion | null;
-  onExclusionsChange?: () => void;
+  champion: OwnedChampion;
+  excluded: number[];
 }
 
-export function ChampionDetail({ champion, onExclusionsChange }: Props) {
-  const championId = champion?.id ?? null;
-  const { skins, loading: skinsLoading } = useChampionSkins(championId);
-  const {
-    excluded,
-    isExcluded,
-    toggle,
-    setMany,
-    reset,
-    loading: exclusionsLoading,
-  } = useChampionExclusions(championId ?? 0);
-  const { showToast } = useToast();
+export function ChampionDetail({ champion, excluded }: Props) {
+  const { skins, failed, retry } = useChampionSkins(champion.id);
+  /** Ce que "Reset" vient d'effacer, jusqu'au prochain changement. */
+  const [undo, setUndo] = useState<number[] | null>(null);
 
-  const includedSkins = useMemo(
-    () => skins.filter((s) => !excluded.has(s.id)).length,
-    [skins, excluded]
-  );
+  const [includeDefault, setIncludeDefault] = useState(false);
+  useEffect(() => {
+    void api.getIncludeDefault().then(setIncludeDefault);
+  }, []);
 
-  const allVariantIds = useMemo(() => {
-    const ids: number[] = [];
-    for (const s of skins) {
-      ids.push(s.id);
-      for (const c of s.chromas) ids.push(c.id);
-    }
-    return ids;
-  }, [skins]);
+  const isExcluded = (id: number) => excluded.includes(id);
+  const pool = rollPool(skins ?? [], excluded, includeDefault);
 
-  const totalIncluded = useMemo(
-    () => allVariantIds.filter((id) => !excluded.has(id)).length,
-    [allVariantIds, excluded]
-  );
-
-  if (!champion) {
-    return (
-      <Reveal delay={0.05}>
-        <GlassCard className="flex h-full min-h-[480px] flex-col items-center justify-center gap-3 py-12 text-center">
-          <Sparkles className="h-8 w-8 text-muted" aria-hidden />
-          <p className="m-0 max-w-[280px] text-sm text-white/60">
-            Pick a champion to fine-tune which skins and chromas the random can
-            apply.
-          </p>
-        </GlassCard>
-      </Reveal>
-    );
-  }
-
-  const handleSkinToggle = async (skin: (typeof skins)[number]) => {
-    const willExclude = !isExcluded(skin.id);
-
-    if (willExclude && totalIncluded === 1) {
-      showToast({
-        type: "error",
-        message: "At least one skin must stay included.",
-        duration: 2200,
-      });
-      return;
-    }
-
-    await toggle(skin.id);
-    onExclusionsChange?.();
+  const toggle = (id: number) => {
+    setUndo(null);
+    void api.setExcluded(champion.id, id, !isExcluded(id));
   };
-
-  const handleChromaToggle = async (chromaId: number) => {
-    const willExclude = !isExcluded(chromaId);
-    if (willExclude && totalIncluded === 1) {
-      showToast({
-        type: "error",
-        message: "At least one skin must stay included.",
-        duration: 2200,
-      });
-      return;
-    }
-    await toggle(chromaId);
-    onExclusionsChange?.();
+  const setMany = (ids: number[], exclude: boolean) => {
+    setUndo(null);
+    void api.bulkSetExcluded(champion.id, ids, exclude);
   };
-
-  const handleReset = async () => {
-    await reset();
-    onExclusionsChange?.();
+  const reset = () => {
+    setUndo(excluded);
+    void api.clearExclusions(champion.id);
   };
 
   return (
@@ -114,17 +56,27 @@ export function ChampionDetail({ champion, onExclusionsChange }: Props) {
       <Reveal delay={0}>
         <ChampionHeader
           champion={champion}
-          totalSkins={skins.length}
-          includedSkins={includedSkins}
-          onReset={handleReset}
-          loading={exclusionsLoading || skinsLoading}
-          hasExclusions={excluded.size > 0}
+          eligible={skins && `${pool.length} / ${skins.length} skins eligible`}
+          onReset={excluded.length ? reset : undefined}
+          onUndo={undo ? () => setMany(undo, true) : undefined}
         />
       </Reveal>
 
       <Reveal delay={0.06}>
         <GlassCard className="flex flex-col gap-3">
-          {skinsLoading && skins.length === 0 ? (
+          {failed ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center justify-center gap-3 py-10 text-center"
+            >
+              <p className="m-0 text-sm text-white">
+                Couldn&apos;t load {champion.name}&apos;s skins.
+              </p>
+              <Button variant="secondary" size="sm" onClick={retry}>
+                Try again
+              </Button>
+            </div>
+          ) : !skins ? (
             <SkinSkeleton />
           ) : skins.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
@@ -139,14 +91,11 @@ export function ChampionDetail({ champion, onExclusionsChange }: Props) {
                   <SkinRow
                     skin={skin}
                     championAlias={champion.alias}
-                    skinExcluded={isExcluded(skin.id)}
-                    isChromaExcluded={isExcluded}
-                    onToggleSkin={() => handleSkinToggle(skin)}
-                    onToggleChroma={handleChromaToggle}
-                    onSetManyChromas={(ids, exclude) => {
-                      void setMany(ids, exclude);
-                      onExclusionsChange?.();
-                    }}
+                    offByDefault={skin.id % 1000 === 0 && !includeDefault}
+                    inPool={pool.some((s) => s.id === skin.id)}
+                    isExcluded={isExcluded}
+                    onToggle={toggle}
+                    onSetMany={setMany}
                   />
                 </li>
               ))}
@@ -160,18 +109,16 @@ export function ChampionDetail({ champion, onExclusionsChange }: Props) {
 
 function ChampionHeader({
   champion,
-  totalSkins,
-  includedSkins,
+  eligible,
   onReset,
-  loading,
-  hasExclusions,
+  onUndo,
 }: {
   champion: OwnedChampion;
-  totalSkins: number;
-  includedSkins: number;
-  onReset: () => void;
-  loading: boolean;
-  hasExclusions: boolean;
+  eligible: string | null;
+  /** Absent : rien a effacer. */
+  onReset?: () => void;
+  /** Present juste apres un "Reset". */
+  onUndo?: () => void;
 }) {
   // `0` = skin de base du champion.
   const splashUrl = championArtUrl("splash", champion.alias, 0);
@@ -202,19 +149,30 @@ function ChampionHeader({
               <Trophy className="h-3 w-3" aria-hidden />
               {formatMastery(champion.mastery)}
             </span>
-            <span className="text-white/30">•</span>
-            <span>
-              {includedSkins} / {totalSkins} skins eligible
-            </span>
+            {eligible && (
+              <>
+                <span className="text-white/30">•</span>
+                <span>{eligible}</span>
+              </>
+            )}
           </div>
         </div>
 
+        {/* "Undo" ne prend pas la place de "Reset" : un double-clic annulerait. */}
         <div className="flex items-center gap-2">
+          <span role="status" className="text-sm text-white">
+            {onUndo && "Choices reset"}
+          </span>
+          {onUndo && (
+            <Button autoFocus variant="secondary" size="sm" onClick={onUndo}>
+              Undo
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
             onClick={onReset}
-            disabled={loading || !hasExclusions}
+            disabled={!onReset}
             icon={<RotateCcw className="h-3.5 w-3.5" aria-hidden />}
           >
             Reset
@@ -228,20 +186,25 @@ function ChampionHeader({
 function SkinRow({
   skin,
   championAlias,
-  skinExcluded,
-  isChromaExcluded,
-  onToggleSkin,
-  onToggleChroma,
-  onSetManyChromas,
+  offByDefault,
+  inPool,
+  isExcluded,
+  onToggle,
+  onSetMany,
 }: {
-  skin: { id: number; name: string; chromas: { id: number; name: string }[]; championId: number };
+  skin: OwnedSkin;
   championAlias: string;
-  skinExcluded: boolean;
-  isChromaExcluded: (id: number) => boolean;
-  onToggleSkin: () => void;
-  onToggleChroma: (chromaId: number) => void;
-  onSetManyChromas: (ids: number[], excluded: boolean) => void;
+  /** Le skin de base, que le reglage "Include default skin" ecarte. */
+  offByDefault: boolean;
+  /** Un tirage peut donner ce skin. */
+  inPool: boolean;
+  isExcluded: (id: number) => boolean;
+  onToggle: (id: number) => void;
+  onSetMany: (ids: number[], exclude: boolean) => void;
 }) {
+  const skinExcluded = isExcluded(skin.id);
+  // Le tirage y revient quand il ne reste rien d'autre.
+  const lastResort = inPool && (offByDefault || skinExcluded);
   const [chromasOpen, setChromasOpen] = useState(false);
   const reduced = useReducedMotion();
 
@@ -273,16 +236,16 @@ function SkinRow({
   );
 
   const includedChromas = skin.chromas.filter(
-    (c) => !isChromaExcluded(c.id)
+    (c) => !isExcluded(c.id)
   ).length;
 
   return (
     <div
       className={cn(
         "rounded-2xl border bg-white/[0.02] transition-all duration-200",
-        skinExcluded
-          ? "border-white/[0.04] opacity-50"
-          : "border-white/[0.06] hover:border-white/15"
+        inPool
+          ? "border-white/[0.06] hover:border-white/15"
+          : "border-white/[0.04]"
       )}
     >
       <div className="flex items-center gap-3 p-2.5 pr-3">
@@ -293,18 +256,39 @@ function SkinRow({
             aria-hidden
             loading="lazy"
             className={cn(
-              "h-full w-full object-cover transition-transform duration-300",
-              skinExcluded && "grayscale-[0.4]"
+              "h-full w-full object-cover transition-opacity duration-300",
+              !inPool && "opacity-40 grayscale"
             )}
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-semibold text-white">
+          <span
+            className={cn(
+              "truncate text-sm font-semibold",
+              inPool ? "text-white" : "text-white/70"
+            )}
+          >
             {skin.name}
           </span>
-          {skin.chromas.length > 0 ? (
+          {lastResort ? (
+            <span className="text-xs text-white/70">
+              Nothing else to roll, so you&apos;ll get this one.
+            </span>
+          ) : offByDefault ? (
+            <Link
+              to="/settings"
+              className="self-start py-1 text-xs text-accent-light underline underline-offset-2 hover:text-white"
+            >
+              Change in Settings
+            </Link>
+          ) : skinExcluded ? (
+            <span className="text-xs text-white/70">
+              {skin.chromas.length ? "Excluded, with its chromas" : "Excluded"}
+            </span>
+          ) : skin.chromas.length > 0 ? (
             <button
               type="button"
+              aria-expanded={chromasOpen}
               onClick={() => setChromasOpen((o) => !o)}
               className="mt-0.5 inline-flex items-center gap-1 self-start text-[11px] font-medium text-white/55 transition-colors hover:text-white/80"
             >
@@ -322,15 +306,23 @@ function SkinRow({
             </span>
           )}
         </div>
-        <Toggle
-          checked={!skinExcluded}
-          onChange={onToggleSkin}
-          aria-label={`Toggle ${skin.name}`}
-        />
+        {!offByDefault ? (
+          <Toggle
+            checked={!skinExcluded}
+            onChange={() => onToggle(skin.id)}
+            aria-label={`Toggle ${skin.name}`}
+          />
+        ) : (
+          !lastResort && (
+            <span className="shrink-0 text-xs font-medium text-white/70">
+              Off by default
+            </span>
+          )
+        )}
       </div>
 
       <AnimatePresence initial={false}>
-        {chromasOpen && skin.chromas.length > 0 && (
+        {chromasOpen && inPool && skin.chromas.length > 0 && (
           <motion.div
             key="chromas"
             initial={{ height: 0, opacity: 0 }}
@@ -345,20 +337,20 @@ function SkinRow({
           >
             <div className="flex flex-wrap gap-1.5 border-t border-white/[0.04] p-2.5 pt-3">
               {skin.chromas.map((chroma) => {
-                const excluded = isChromaExcluded(chroma.id);
+                const excluded = isExcluded(chroma.id);
                 return (
                   <ChromaChip
                     key={chroma.id}
                     label={extractChromaColor(chroma.name)}
                     color={chromaColors[chroma.id] ?? null}
                     excluded={excluded}
-                    onClick={() => onToggleChroma(chroma.id)}
+                    onClick={() => onToggle(chroma.id)}
                   />
                 );
               })}
               <ChromaBulkButton
                 onClick={() =>
-                  onSetManyChromas(
+                  onSetMany(
                     skin.chromas.map((c) => c.id),
                     includedChromas > 0 // if any are included → exclude all
                   )

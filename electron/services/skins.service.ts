@@ -9,6 +9,7 @@ import {
 import { lcuFetch } from "../utils/lcuFetch";
 import { logger } from "../logger";
 import { RandomSelector } from "../utils/RandomSelector";
+import { rollPool } from "../utils/rollPool";
 import WebSocket from "ws";
 import {
   loadHistory,
@@ -17,7 +18,6 @@ import {
   addChromaToHistory,
   type HistoryEntry,
 } from "../main/history";
-import { getExclusions } from "../main/exclusions";
 
 /* ---- reponses API ---- */
 interface SummonerRes {
@@ -71,7 +71,7 @@ export type RollState =
   | "hidden" // LoL cache le champion (Bravery)
   | "rolling" // LoL n'a pas encore repondu
   | "applied" // le skin affiche est celui de LoL
-  | "nothing-to-roll" // seulement le skin de base
+  | "nothing-to-roll" // un tirage ne donnerait que le skin de base, deja mis
   | "refused" // LoL a refuse le changement
   | "paused" // tirage automatique coupe, rien n'est encore tire
   | "kept"; // skin garde pour cette partie
@@ -85,6 +85,8 @@ export interface SkinSelection {
   locked: boolean;
   skinsLoaded: boolean;
   roll: RollState;
+  /** Le skin affiche a une autre variante, que le joueur n'a pas exclue. */
+  canRerollChroma: boolean;
   /** Ce que LoL vient de refuser, pour le reessayer. 0 : rien. */
   refusedSkinId: number;
   autoRoll: boolean;
@@ -108,6 +110,8 @@ export class SkinsService extends EventEmitter {
   private lastRequest = 0;
 
   private includeDefaultSkin = false;
+  /** Skins et chromas dont le joueur ne veut pas, par champion. */
+  private exclusions: Record<number, number[]> = {};
 
   private selectedSkinId = 0;
   private selectedChromaId = 0;
@@ -368,6 +372,11 @@ export class SkinsService extends EventEmitter {
     this.setIncludeDefault(!this.includeDefaultSkin);
   }
 
+  setExclusions(all: Record<number, number[]>) {
+    this.exclusions = all;
+    if (this.currentChampion) this.emit("selection", this.getSelection());
+  }
+
   getAutoRoll() {
     return this.autoRollEnabled;
   }
@@ -412,6 +421,7 @@ export class SkinsService extends EventEmitter {
       locked: this.championLocked,
       skinsLoaded: this.skinsLoaded,
       roll: this.rollState(),
+      canRerollChroma: this.otherVariants().length > 0,
       refusedSkinId: this.refusedSkinId,
       autoRoll: this.autoRollEnabled,
     };
@@ -423,8 +433,8 @@ export class SkinsService extends EventEmitter {
     if (!this.currentChampion) return "waiting";
     if (this.currentChampion < 0) return "hidden";
     if (this.rolling) return "rolling";
-    if (this.skinsLoaded && !this.hasSomethingToRoll()) return "nothing-to-roll";
     if (this.refusedSkinId) return "refused";
+    if (this.skinsLoaded && this.onlyBaseLeft()) return "nothing-to-roll";
     if (!this.autoRollEnabled && !this.skinSet) return "paused";
     return this.skinsLoaded ? "applied" : "rolling";
   }
@@ -432,6 +442,33 @@ export class SkinsService extends EventEmitter {
   /** Faux quand le joueur n'a que le skin de base, sans chroma. */
   private hasSomethingToRoll() {
     return this.skins.some((s) => s.id % 1000 !== 0 || s.chromas.length > 0);
+  }
+
+  private excluded() {
+    return this.exclusions[this.currentChampion] ?? [];
+  }
+
+  private pool() {
+    return rollPool(this.skins, this.excluded(), this.includeDefaultSkin);
+  }
+
+  /** Le joueur n'a que le skin de base, ou il est deja mis et tout le reste est exclu. */
+  private onlyBaseLeft() {
+    if (!this.hasSomethingToRoll()) return true;
+    const base = this.currentChampion * 1000;
+    return (
+      this.selectedSkinId === base &&
+      !this.selectedChromaId &&
+      this.pool().every((s) => s.id === base && !s.chromas.length)
+    );
+  }
+
+  /** Les autres variantes du skin affiche, sans celles que le joueur a exclues. */
+  private otherVariants(): number[] {
+    const shown = this.skins.filter((s) => s.id === this.selectedSkinId);
+    return rollPool(shown, this.excluded(), true)
+      .flatMap((s) => [s.id, ...s.chromas.map((c) => c.id)])
+      .filter((id) => id !== (this.selectedChromaId || this.selectedSkinId));
   }
 
   getProfileIcon() {
@@ -564,16 +601,10 @@ export class SkinsService extends EventEmitter {
   /** Tire un skin, puis une de ses variantes, et l'applique dans LoL. */
   private async roll(withChroma: boolean, previousSkinId: number | null) {
     const championId = this.currentChampion;
-    const exclusions = new Set(await getExclusions(championId));
+    const pool = this.pool();
 
-    // Sans le skin de base, sauf si le joueur le veut ou n'a que lui.
-    const others = this.skins.filter((s) => s.id % 1000 !== 0);
-    const pool =
-      this.includeDefaultSkin || !others.length ? this.skins : others;
-
-    const pickedId = RandomSelector.pickWithExclusionsAndHistory(
+    const pickedId = RandomSelector.pickWithHistory(
       pool.map((s) => s.id),
-      exclusions,
       this.historyEnabled
         ? (this.skinHistoryByChampion.get(championId) ?? [])
         : [],
@@ -586,9 +617,14 @@ export class SkinsService extends EventEmitter {
     const variants = withChroma
       ? [pick.id, ...pick.chromas.map((c) => c.id)]
       : [pick.id];
-    const allowed = variants.filter((id) => !exclusions.has(id));
-    const choices = allowed.length ? allowed : variants;
-    const variantId = choices[RandomSelector.randomInt(choices.length)];
+    // Avec un seul skin possible, "Reroll" doit au moins changer de chroma.
+    const variantId = RandomSelector.pickWithHistory(
+      variants,
+      [],
+      0,
+      this.selectedChromaId || this.selectedSkinId
+    );
+    if (!variantId) return;
 
     if (!(await this.applySkin(variantId)) || !this.historyEnabled) return;
     this.pushSkinHistoryInMemory(championId, pick.id);
@@ -597,29 +633,18 @@ export class SkinsService extends EventEmitter {
 
   async rerollChroma() {
     if (this.matchLock || this.rolling) return;
-    const skin = this.skins.find((s) => s.id === this.selectedSkinId);
-    if (!skin || skin.chromas.length === 0) return;
-
-    // Toutes les variantes possibles : base + chromas
-    const allChoices: number[] = [skin.id, ...skin.chromas.map((c) => c.id)];
-
-    // ID actuellement actif (base ou chroma)
-    const currentId = this.selectedChromaId || skin.id;
-
-    const history = this.historyEnabled
-      ? (this.chromaHistoryBySkin.get(skin.id) ?? [])
-      : [];
+    const skinId = this.selectedSkinId;
 
     const pickedId = RandomSelector.pickWithHistory(
-      allChoices,
-      history,
+      this.otherVariants(),
+      this.historyEnabled ? (this.chromaHistoryBySkin.get(skinId) ?? []) : [],
       this.CHROMA_HISTORY_WINDOW,
-      currentId
+      null
     );
     if (!pickedId) return;
 
     if ((await this.applySkin(pickedId)) && this.historyEnabled) {
-      this.pushChromaHistoryInMemory(skin.id, pickedId);
+      this.pushChromaHistoryInMemory(skinId, pickedId);
     }
   }
 

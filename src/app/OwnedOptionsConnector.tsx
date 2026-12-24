@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { computeChromaColor } from "@/features/chromaColor";
+import { useExclusions } from "@/features/exclusions/useExclusions";
 import {
   roomsClient,
   type GroupSkinOption,
@@ -9,13 +10,17 @@ import { colorCache } from "@/features/utils/colorCache";
 import { useConnection } from "@/features/hooks/useConnection";
 import { useOwnedSkins } from "@/features/hooks/useOwnedSkins";
 import { useRoomSelection } from "@/features/hooks/useRoomSelection";
+import { rollPool } from "../../electron/utils/rollPool";
 
 /** Laisse le temps aux rerolls rapides de se stabiliser avant de tout recalculer. */
 const DEBOUNCE_MS = 300;
 
+/** Une seule reference, pour ne pas relancer l'effet a chaque rendu. */
+const NONE: number[] = [];
+
 /**
- * Calcule les combinaisons skin/chroma possedees sur le champion verrouille et
- * les envoie au serveur de rooms.
+ * Calcule les combinaisons skin/chroma possedees sur le champion verrouille,
+ * sans celles que le joueur a exclues, et les envoie au serveur de rooms.
  *
  * Deplace depuis `Premade.tsx` : ce calcul alimente la synergie cote serveur,
  * donc il conditionne la combinaison d'equipe et les badges de couleur. Tant
@@ -30,16 +35,26 @@ export function OwnedOptionsConnector() {
   const { status } = useConnection();
   const selection = useRoomSelection();
   const skins = useOwnedSkins();
+  const exclusions = useExclusions();
 
   const joined = selection !== null;
   const championId = selection?.championId ?? 0;
   const championAlias = selection?.championAlias ?? "";
   const skinsLoaded = selection?.skinsLoaded ?? false;
 
+  // null : pas encore lues. Repondre sans elles proposerait un skin exclu.
+  const excluded = exclusions && (exclusions[championId] ?? NONE);
+
   const isConnected = status === "connected";
 
   useEffect(() => {
-    if (!joined || !isConnected || !championId || !skinsLoaded) return;
+    if (!joined || !isConnected || !championId || !skinsLoaded || !excluded)
+      return;
+    const pool = rollPool(
+      skins.filter((s) => s.championId === championId),
+      excluded,
+      true
+    );
 
     let isMounted = true;
     let answer: OwnedOptionsPayload | null = null;
@@ -104,8 +119,7 @@ export function OwnedOptionsConnector() {
 
     async function computeAndSend() {
       const computations: Array<{ skinId: number; chromaId: number }> = [];
-      for (const s of skins) {
-        if (s.championId !== championId) continue;
+      for (const s of pool) {
         computations.push({ skinId: s.id, chromaId: 0 });
         for (const c of s.chromas) {
           computations.push({ skinId: s.id, chromaId: c.id });
@@ -144,6 +158,7 @@ export function OwnedOptionsConnector() {
     skinsLoaded,
     isConnected,
     skins,
+    excluded,
   ]);
 
   return null;

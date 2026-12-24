@@ -60,6 +60,9 @@ describe("rollSentence", () => {
 
   it("dit pourquoi il n'y a rien a tirer", () => {
     expect(say({ roll: "nothing-to-roll" })).toBe(
+      "Everything else for Ahri is excluded, so you get the base skin."
+    );
+    expect(say({ roll: "nothing-to-roll" }, SKINS.slice(0, 1))).toBe(
       "You only own the base skin for Ahri. Nothing to roll."
     );
     expect(say({ roll: "nothing-to-roll" }, [])).toBe(

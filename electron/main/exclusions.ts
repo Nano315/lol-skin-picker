@@ -35,6 +35,16 @@ function getLegacyPriorityPath(): string {
 }
 
 let cache: ExclusionsData | null = null;
+let writing = Promise.resolve();
+
+type Listener = (all: ExclusionsData["exclusions"]) => void;
+const listeners = new Set<Listener>();
+
+/** S'abonner aux changements. Renvoie la fonction de desabonnement. */
+export function onExclusionsChange(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 function coerceExclusions(raw: unknown): { [championId: number]: number[] } {
   if (!isPlainObject(raw)) return {};
@@ -54,17 +64,20 @@ function coerceExclusions(raw: unknown): { [championId: number]: number[] } {
   return out;
 }
 
-async function persist(data: ExclusionsData): Promise<void> {
+function persist(data: ExclusionsData): Promise<void> {
   cache = data;
-  try {
-    await fs.writeFile(
-      getExclusionsPath(),
-      JSON.stringify(data, null, 2),
-      "utf-8"
-    );
-  } catch {
-    /* ignore write errors */
-  }
+  for (const listener of listeners) listener(data.exclusions);
+
+  // L'une apres l'autre : deux ecritures simultanees rendaient le fichier
+  // illisible, et tous les choix du joueur etaient perdus au lancement suivant.
+  writing = writing
+    .then(() =>
+      fs.writeFile(getExclusionsPath(), JSON.stringify(data, null, 2), "utf-8")
+    )
+    .catch(() => {
+      /* ignore write errors */
+    });
+  return writing;
 }
 
 async function migrateFromPriorities(target: ExclusionsData): Promise<void> {
@@ -143,11 +156,6 @@ export async function loadExclusions(): Promise<ExclusionsData> {
   }
 
   return cache;
-}
-
-export async function getExclusions(championId: number): Promise<number[]> {
-  const data = await loadExclusions();
-  return data.exclusions[championId] ?? [];
 }
 
 export async function getAllExclusions(): Promise<{

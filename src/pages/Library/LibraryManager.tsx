@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Header from "@/components/layout/Header";
 import { useConnection } from "@/features/hooks/useConnection";
 import { useGameflow } from "@/features/hooks/useGameflow";
 import { useOwnedChampions } from "@/features/championLibrary/useChampionLibrary";
-import { useAllExclusions } from "@/features/exclusions/useExclusions";
-import { GradientText } from "@/components/ui";
+import { useExclusions } from "@/features/exclusions/useExclusions";
+import { Button, GradientText } from "@/components/ui";
 import { EmptyState } from "@/components/empty/EmptyState";
-import { BookOpen } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ArrowLeft, BookOpen, TriangleAlert } from "lucide-react";
 import { ChampionList } from "./ChampionList";
 import { ChampionDetail } from "./ChampionDetail";
 
@@ -17,12 +19,16 @@ let lastSelectedChampionId: number | null = null;
 export default function LibraryManager() {
   const { status, iconId } = useConnection();
   const phase = useGameflow();
-  const {
-    champions,
-    loading: loadingChampions,
-    refresh: refreshChampions,
-  } = useOwnedChampions();
-  const { all: allExclusions, refresh: refreshExclusions } = useAllExclusions();
+  const { champions, loading, failed, refresh } = useOwnedChampions();
+  const exclusions = useExclusions();
+
+  /** Sous 1 024 px, la liste et le detail se remplacent. */
+  const [detailOpen, setDetailOpen] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const backToList = () => {
+    flushSync(() => setDetailOpen(false));
+    listRef.current?.querySelector<HTMLElement>("[aria-current]")?.focus();
+  };
 
   const [selectedId, setSelectedId] = useState<number | null>(
     lastSelectedChampionId
@@ -78,20 +84,63 @@ export default function LibraryManager() {
                 }}
               />
             </div>
+          ) : failed && champions.length === 0 ? (
+            <div className="mx-auto max-w-[720px]">
+              <EmptyState
+                icon={<TriangleAlert className="h-6 w-6" aria-hidden />}
+                eyebrow="Library"
+                title={
+                  <>
+                    Couldn&apos;t load your <GradientText>champions</GradientText>
+                  </>
+                }
+                description="League may still be starting. We try again every few seconds."
+                action={
+                  <Button
+                    variant="secondary"
+                    onClick={() => void refresh()}
+                    loading={loading}
+                  >
+                    Try again
+                  </Button>
+                }
+              />
+            </div>
           ) : (
             <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
-              <ChampionList
-                champions={champions}
-                exclusionsByChampion={allExclusions}
-                selectedId={selectedId}
-                onSelect={setSelectedId}
-                loading={loadingChampions}
-                onRefresh={refreshChampions}
-              />
-              <ChampionDetail
-                champion={selectedChampion}
-                onExclusionsChange={refreshExclusions}
-              />
+              <div ref={listRef} className={cn(detailOpen && "max-lg:hidden")}>
+                <ChampionList
+                  champions={champions}
+                  exclusionsByChampion={exclusions ?? {}}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  onOpen={() => setDetailOpen(true)}
+                  loading={loading}
+                  failed={failed}
+                  onRefresh={refresh}
+                />
+              </div>
+              <div className={cn(!detailOpen && "max-lg:hidden")}>
+                {detailOpen && (
+                  <Button
+                    autoFocus
+                    variant="secondary"
+                    size="sm"
+                    className="mb-3 lg:hidden"
+                    icon={<ArrowLeft className="h-4 w-4" aria-hidden />}
+                    onClick={backToList}
+                  >
+                    Back to champions
+                  </Button>
+                )}
+                {selectedChampion && exclusions && (
+                  <ChampionDetail
+                    key={selectedChampion.id}
+                    champion={selectedChampion}
+                    excluded={exclusions[selectedChampion.id] ?? []}
+                  />
+                )}
+              </div>
             </div>
           )}
         </div>

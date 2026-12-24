@@ -1,6 +1,5 @@
 import { ipcMain } from "electron";
 import {
-  getExclusions,
   setExcluded,
   bulkSetExcluded,
   clearExclusions,
@@ -9,10 +8,6 @@ import {
 import { track } from "../telemetry";
 
 export function registerExclusionsIpc() {
-  ipcMain.handle("exclusions:get", (_e, championId: number) =>
-    getExclusions(championId)
-  );
-
   ipcMain.handle("exclusions:get-all", () => getAllExclusions());
 
   ipcMain.handle(

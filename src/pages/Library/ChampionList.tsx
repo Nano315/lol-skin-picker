@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Search,
@@ -24,7 +24,10 @@ interface Props {
   exclusionsByChampion: Record<number, number[]>;
   selectedId: number | null;
   onSelect: (id: number) => void;
+  /** Le joueur a choisi un champion, au contraire de la selection automatique. */
+  onOpen: () => void;
   loading: boolean;
+  failed: boolean;
   onRefresh: () => Promise<void> | void;
 }
 
@@ -36,7 +39,9 @@ export function ChampionList({
   exclusionsByChampion,
   selectedId,
   onSelect,
+  onOpen,
   loading,
+  failed,
   onRefresh,
 }: Props) {
   const reduced = useReducedMotion();
@@ -75,8 +80,30 @@ export function ChampionList({
     }
   }, [selectedId, visible, onSelect]);
 
+  // Un seul arret de Tab pour toute la liste. Les fleches n'y deplacent que le
+  // focus : charger chaque champion au passage inonderait LoL de requetes.
+  const [focusedId, setFocusedId] = useState<number | null>(null);
+  const tabStop =
+    [focusedId, selectedId].find((id) => visible.some((c) => c.id === id)) ??
+    visible[0]?.id;
+
+  const moveFocus = (e: KeyboardEvent<HTMLUListElement>) => {
+    const rows = [...e.currentTarget.querySelectorAll("button")];
+    const current = rows.findIndex((row) => row === document.activeElement);
+    const targets: Record<string, number | undefined> = {
+      ArrowDown: current + 1,
+      ArrowUp: current - 1,
+      Home: 0,
+      End: rows.length - 1,
+    };
+    const target = targets[e.key];
+    if (target === undefined) return;
+    e.preventDefault();
+    rows[target]?.focus();
+  };
+
   return (
-    <GlassCard className="flex h-full min-h-[480px] flex-col gap-3 p-4 lg:min-h-[calc(100vh-160px)] lg:sticky lg:top-[88px] lg:max-h-[calc(100vh-104px)]">
+    <GlassCard className="flex h-full max-h-[calc(100vh-104px)] min-h-[calc(100vh-160px)] flex-col gap-3 p-4 lg:sticky lg:top-[88px]">
       {/* Search */}
       <label className="relative block">
         <span className="sr-only">Search champion</span>
@@ -99,8 +126,15 @@ export function ChampionList({
       </label>
 
       {/* Sort + refresh row */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.02] p-1">
+      <div className="flex items-center gap-2">
+        <span id="library-sort" className="text-xs text-white/70">
+          Sort by
+        </span>
+        <div
+          role="group"
+          aria-labelledby="library-sort"
+          className="flex items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.02] p-1"
+        >
           {SORT_OPTIONS.map((opt) => {
             const active = sortMode === opt.id;
             return (
@@ -138,7 +172,7 @@ export function ChampionList({
           title="Refresh from client"
           aria-label="Refresh from client"
           className={cn(
-            "flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.06] bg-white/[0.02] text-white/55",
+            "ml-auto flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.06] bg-white/[0.02] text-white/55",
             "transition-colors duration-150 hover:border-white/15 hover:text-white",
             "disabled:cursor-not-allowed disabled:opacity-40"
           )}
@@ -149,6 +183,12 @@ export function ChampionList({
           />
         </button>
       </div>
+
+      {failed && (
+        <p role="alert" className="m-0 text-xs text-amber-200">
+          Couldn&apos;t refresh. This is your last list.
+        </p>
+      )}
 
       {/* List */}
       <div className="-mx-1 flex-1 overflow-y-auto pr-1">
@@ -161,7 +201,11 @@ export function ChampionList({
             </p>
           </div>
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          <ul
+            aria-label="Champions"
+            onKeyDown={moveFocus}
+            className="m-0 flex list-none flex-col gap-1 p-0"
+          >
             {visible.map((c) => {
               const exclusionCount =
                 exclusionsByChampion[c.id]?.length ?? 0;
@@ -169,13 +213,18 @@ export function ChampionList({
               return (
                 <li
                   key={c.id}
-                  className="[contain-intrinsic-size:auto_56px] [content-visibility:auto]"
+                  className="[contain-intrinsic-size:auto_58px] [content-visibility:auto]"
                 >
                   <ChampionRow
                     champion={c}
                     active={active}
                     exclusionCount={exclusionCount}
-                    onClick={() => onSelect(c.id)}
+                    tabIndex={c.id === tabStop ? 0 : -1}
+                    onFocus={() => setFocusedId(c.id)}
+                    onClick={() => {
+                      onSelect(c.id);
+                      onOpen();
+                    }}
                   />
                 </li>
               );
@@ -191,17 +240,23 @@ function ChampionRow({
   champion,
   active,
   exclusionCount,
+  tabIndex,
+  onFocus,
   onClick,
 }: {
   champion: OwnedChampion;
   active: boolean;
   exclusionCount: number;
+  tabIndex: number;
+  onFocus: () => void;
   onClick: () => void;
 }) {
   const iconUrl = `${ICON_BASE}/${champion.id}.png`;
   return (
     <button
       type="button"
+      tabIndex={tabIndex}
+      onFocus={onFocus}
       onClick={onClick}
       aria-current={active ? "true" : undefined}
       className={cn(

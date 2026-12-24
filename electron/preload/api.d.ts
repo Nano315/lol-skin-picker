@@ -115,8 +115,10 @@ declare global {
       clearHistory: (championId?: number) => Promise<void>;
 
       // Exclusions (skin/chroma random pool)
-      getExclusions: (championId: number) => Promise<number[]>;
       getAllExclusions: () => Promise<{ [championId: number]: number[] }>;
+      onExclusions: (
+        cb: (all: { [championId: number]: number[] }) => void
+      ) => Unsub;
       setExcluded: (
         championId: number,
         id: number,

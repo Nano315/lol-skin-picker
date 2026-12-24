@@ -1,6 +1,6 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Selection } from "@/features/types";
+import type { OwnedSkin, Selection } from "@/features/types";
 
 // Serveur de rooms et client LoL factices, pilotes par les tests.
 const server = vi.hoisted(() => ({
@@ -14,7 +14,11 @@ const server = vi.hoisted(() => ({
 }));
 vi.mock("socket.io-client", () => ({ io: () => server }));
 
+type Exclusions = Record<number, number[]>;
 const lol = vi.hoisted(() => ({
+  skins: [] as OwnedSkin[],
+  exclusions: Promise.resolve({} as Exclusions),
+  onExclusions: (() => {}) as (all: Exclusions) => void,
   selection: {} as Selection,
   onSelection: new Set<(s: Selection) => void>(),
   applySkinId: vi.fn(async () => {}),
@@ -25,8 +29,13 @@ vi.mock("@/features/api", () => ({
     onStatus: () => () => {},
     getSummonerIcon: async () => null,
     onSummonerIcon: () => () => {},
-    getSkins: async () => [],
+    getSkins: async () => lol.skins,
     onSkins: () => () => {},
+    getAllExclusions: () => lol.exclusions,
+    onExclusions: (cb: typeof lol.onExclusions) => {
+      lol.onExclusions = cb;
+      return () => {};
+    },
     getSelection: async () => lol.selection,
     onSelection: (cb: (s: Selection) => void) => {
       lol.onSelection.add(cb);
@@ -86,6 +95,8 @@ describe("synchro de la room, hors de la page Premade", () => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     server.connected = false;
+    lol.skins = [];
+    lol.exclusions = Promise.resolve({});
     lol.selection = NOTHING;
     vi.mocked(fetch).mockResolvedValue({
       ok: true,
@@ -175,6 +186,55 @@ describe("synchro de la room, hors de la page Premade", () => {
     expect(sent("owned-options")).toEqual([
       expect.objectContaining({ championId: AHRI, options: [] }),
     ]);
+  });
+
+  it("ne propose jamais a l'equipe ce que le joueur a exclu", async () => {
+    // Relance avec des skins, et des exclusions encore en route.
+    cleanup();
+    lol.skins = [
+      { id: 103000, name: "", championId: AHRI, chromas: [] },
+      {
+        id: 103001,
+        name: "",
+        championId: AHRI,
+        chromas: [
+          { id: 103011, name: "" },
+          { id: 103012, name: "" },
+        ],
+      },
+      {
+        id: 103002,
+        name: "",
+        championId: AHRI,
+        chromas: [{ id: 103021, name: "" }],
+      },
+    ];
+    let read: typeof lol.onExclusions = () => {};
+    lol.exclusions = new Promise((resolve) => (read = resolve));
+    Object.assign(window.lcu, {
+      getChromaColor: async () => null,
+      getSkinLine: async () => null,
+    });
+    const offered = () =>
+      sent("owned-options")
+        .pop()
+        ?.options.map(
+          (o: { skinId: number; chromaId: number }) => o.chromaId || o.skinId
+        );
+
+    render(<OwnedOptionsConnector />);
+    await join();
+    await connect();
+    await select({ skinsLoaded: true });
+    expect(sent("owned-options")).toEqual([]);
+
+    await act(async () => read({ [AHRI]: [103002, 103012] }));
+    await settle();
+    expect(offered()).toEqual([103000, 103001, 103011]);
+
+    act(() => lol.onExclusions({ [AHRI]: [103001, 103002] }));
+    await settle();
+    expect(offered()).toEqual([103000]);
   });
 
   it("renvoie sa reponse tant que le serveur l'attend pour ce champion", async () => {

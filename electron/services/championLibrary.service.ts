@@ -75,6 +75,7 @@ interface CacheEntry<T> {
 export class ChampionLibraryService {
   private summonerId: number | null = null;
   private championsCache: CacheEntry<OwnedChampion[]> | null = null;
+  private championsLoading: Promise<OwnedChampion[]> | null = null;
   private readonly skinsCache = new Map<number, CacheEntry<OwnedSkin[]>>();
 
   constructor(private readonly lcu: LcuWatcher) {}
@@ -87,6 +88,16 @@ export class ChampionLibraryService {
 
   private buildAuth(creds: LockCreds): string {
     return Buffer.from(`riot:${creds.password}`).toString("base64");
+  }
+
+  /** Un refus de LoL est une erreur : le lire comme une liste vide trompait le joueur. */
+  private async getJson<T>(
+    url: string,
+    headers: { Authorization: string }
+  ): Promise<T> {
+    const r = await lcuFetch(url, { headers });
+    if (!r.ok) throw new Error(`LoL a repondu ${r.status}`);
+    return (await r.json()) as T;
   }
 
   /**
@@ -189,10 +200,8 @@ export class ChampionLibraryService {
     }
   }
 
+  /** Echoue tant que LoL n'est pas pret : une liste vide veut dire "aucun champion". */
   async getOwnedChampions(): Promise<OwnedChampion[]> {
-    const creds = this.lcu.creds;
-    if (!creds) return [];
-
     if (
       this.championsCache &&
       Date.now() - this.championsCache.timestamp < CACHE_TTL_MS
@@ -200,18 +209,27 @@ export class ChampionLibraryService {
       return this.championsCache.data;
     }
 
-    const summonerId = await this.resolveSummonerId(creds);
-    if (!summonerId) return [];
+    // A l'ouverture de LoL, plusieurs ecrans la demandent en meme temps.
+    this.championsLoading ??= this.loadOwnedChampions().finally(() => {
+      this.championsLoading = null;
+    });
+    return this.championsLoading;
+  }
+
+  private async loadOwnedChampions(): Promise<OwnedChampion[]> {
+    const creds = this.lcu.creds;
+    const summonerId = creds && (await this.resolveSummonerId(creds));
+    if (!creds || !summonerId) throw new Error("LoL n'est pas pret");
 
     const headers = { Authorization: `Basic ${this.buildAuth(creds)}` };
     const base = `${creds.protocol}://127.0.0.1:${creds.port}`;
 
     try {
       const [championsRaw, masteriesRaw] = await Promise.all([
-        lcuFetch(
+        this.getJson<ChampionRes[]>(
           `${base}/lol-champions/v1/inventories/${summonerId}/champions`,
-          { headers }
-        ).then((r) => (r.ok ? (r.json() as Promise<ChampionRes[]>) : [])),
+          headers
+        ),
         this.fetchMasteries(base, summonerId, headers),
       ]);
 
@@ -256,11 +274,14 @@ export class ChampionLibraryService {
 
       await this.fillSkinCounts(owned, base, summonerId, headers);
 
-      this.championsCache = { data: owned, timestamp: Date.now() };
+      // Vide, LoL n'a peut-etre pas fini de charger : on redemandera.
+      if (owned.length) {
+        this.championsCache = { data: owned, timestamp: Date.now() };
+      }
       return owned;
     } catch (err) {
       logger.error("[ChampionLibrary] getOwnedChampions failed", err);
-      return [];
+      throw err;
     }
   }
 
@@ -287,16 +308,16 @@ export class ChampionLibraryService {
     }
 
     const summonerId = await this.resolveSummonerId(creds);
-    if (!summonerId) return [];
+    if (!summonerId) throw new Error("LoL n'est pas pret");
 
     const headers = { Authorization: `Basic ${this.buildAuth(creds)}` };
     const base = `${creds.protocol}://127.0.0.1:${creds.port}`;
 
     try {
-      const allSkins = (await lcuFetch(
+      const allSkins = await this.getJson<SkinRes[]>(
         `${base}/lol-champions/v1/inventories/${summonerId}/champions/${championId}/skins`,
-        { headers }
-      ).then((r) => (r.ok ? r.json() : []))) as SkinRes[];
+        headers
+      );
 
       const owned: OwnedSkin[] = [];
       for (const s of allSkins.filter(
@@ -334,7 +355,7 @@ export class ChampionLibraryService {
         `[ChampionLibrary] getSkinsForChampion(${championId}) failed`,
         err
       );
-      return [];
+      throw err;
     }
   }
 }

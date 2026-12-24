@@ -19,6 +19,8 @@ export type Selection = {
   /** Les skins de ce champion sont connus : une liste vide veut dire "aucun". */
   skinsLoaded?: boolean;
   roll?: RollState;
+  /** Le skin affiche a une autre variante, que le joueur n'a pas exclue. */
+  canRerollChroma?: boolean;
   /** Skin que LoL vient de refuser, pour "Try again". 0 : aucun. */
   refusedSkinId?: number;
   autoRoll?: boolean;

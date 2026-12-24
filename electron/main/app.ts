@@ -41,6 +41,7 @@ import {
   setHotkeysActive,
   type HotkeyAction,
 } from "./hotkeys";
+import { getAllExclusions, onExclusionsChange } from "./exclusions";
 import { registerAllIpc } from "./ipc";
 import {
   setupTray,
@@ -118,6 +119,11 @@ onCompanionPrefsChange((prefs) => {
 
 /** La croix du sidecar est une entree de la machine a etats, pas un `hide()`. */
 onCompanionDismissalChange(applyPresentation);
+
+onExclusionsChange((all) => {
+  skins.setExclusions(all);
+  broadcast("exclusions-changed", all);
+});
 
 /**
  * Applique l'etat de presentation calcule aux fenetres reelles.
@@ -245,6 +251,8 @@ function wireDomainEvents() {
       gameflow.setCreds(creds);
       skins.setCreds(creds);
       skins.start();
+      // Un autre compte a pu ouvrir LoL : sa Library n'est pas la meme.
+      championLibrary.invalidateCache();
       readyCheck.setCreds(creds);
       wards.setCreds(creds);
     } else {
@@ -349,6 +357,9 @@ if (!gotTheLock) {
     // calcul de presentation, sinon un demarrage en pleine champ select
     // ouvrirait la fenetre principale au lieu du sidecar.
     await initCompanionPrefs();
+
+    // Avant le premier tirage, qui doit deja les respecter.
+    skins.setExclusions(await getAllExclusions());
 
     // Les rerolls sont declenches directement sur le service : passer par un
     // renderer ferait dependre un raccourci global de la presence d'une

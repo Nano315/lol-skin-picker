@@ -12,7 +12,10 @@ type NativeProps = Omit<
 >;
 
 type ButtonProps = NativeProps &
-  Pick<HTMLMotionProps<"button">, "onClick" | "type" | "disabled" | "title"> & {
+  Pick<
+    HTMLMotionProps<"button">,
+    "onClick" | "type" | "disabled" | "title" | "autoFocus"
+  > & {
     variant?: Variant;
     size?: Size;
     loading?: boolean;

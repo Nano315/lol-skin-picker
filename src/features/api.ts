@@ -94,8 +94,9 @@ export const api = {
   clearHistory: (championId?: number) => lcu.clearHistory(championId),
 
   // exclusions (skin/chroma random pool)
-  getExclusions: (championId: number) => lcu.getExclusions(championId),
   getAllExclusions: () => lcu.getAllExclusions(),
+  onExclusions: (cb: (all: Record<number, number[]>) => void): Unsub =>
+    asUnsub(lcu.onExclusions(cb)),
   setExcluded: (championId: number, id: number, excluded: boolean) =>
     lcu.setExcluded(championId, id, excluded),
   bulkSetExcluded: (championId: number, ids: number[], excluded: boolean) =>

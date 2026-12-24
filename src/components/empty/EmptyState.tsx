@@ -11,8 +11,9 @@
  *   - Optional description paragraph
  *   - Optional status pill at the bottom with a colored pulsing dot
  *
- * No CTA on purpose: these states are resolved by an action OUTSIDE the app
- * (launching League, picking a queue). A button here would be misleading.
+ * Usually no CTA, on purpose: these states are resolved by an action OUTSIDE
+ * the app (launching League, picking a queue). A button there would be
+ * misleading. `action` is for the few the app can act on, like a retry.
  */
 
 import type { ReactNode } from "react";
@@ -47,6 +48,7 @@ interface Props {
   title: ReactNode;
   /** Optional supporting copy. */
   description?: ReactNode;
+  action?: ReactNode;
   /** Optional live status pill at the bottom (pulses by default). */
   status?: {
     label: string;
@@ -60,6 +62,7 @@ export function EmptyState({
   eyebrow,
   title,
   description,
+  action,
   status,
   className,
 }: Props) {
@@ -104,6 +107,8 @@ export function EmptyState({
             {description}
           </p>
         )}
+
+        {action}
 
         {status && (
           <div

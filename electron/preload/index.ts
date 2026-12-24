@@ -146,12 +146,16 @@ const api = {
     ipcRenderer.invoke("clear-history", championId),
 
   /* Exclusions (skin/chroma random pool) */
-  getExclusions: (championId: number) =>
-    ipcRenderer.invoke("exclusions:get", championId) as Promise<number[]>,
   getAllExclusions: () =>
     ipcRenderer.invoke("exclusions:get-all") as Promise<{
       [championId: number]: number[];
     }>,
+  onExclusions: (cb: (all: { [championId: number]: number[] }) => void) => {
+    const listener = (_e: any, all: { [championId: number]: number[] }) =>
+      cb(all);
+    ipcRenderer.on("exclusions-changed", listener);
+    return () => ipcRenderer.removeListener("exclusions-changed", listener);
+  },
   setExcluded: (championId: number, id: number, excluded: boolean) =>
     ipcRenderer.invoke("exclusions:set", championId, id, excluded),
   bulkSetExcluded: (championId: number, ids: number[], excluded: boolean) =>

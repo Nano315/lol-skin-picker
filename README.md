@@ -35,7 +35,7 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 - **Manual re-roll** — *Reroll* (`Space`), *Skin only* (`S`) and *Chroma* (`C`), usable at any point in champ select.
 - **One sentence tells you where you stand** — *Rolling…*, *Applied in League*, *You only own the base skin*, or why League refused the change, with a *Try again* button.
 - **History-aware picks** — each champion keeps a rolling window of recent rolls (configurable, default 5) so the same skin doesn't come back two games in a row.
-- **Library** — browse every owned champion (mastery / A–Z / skin-count sort, fuzzy search), drill down to per-skin and per-chroma include/exclude. Excluded entries never come up in random rolls; restrict a champion to a single skin and the random will lock onto it. Persists across sessions.
+- **Library** — browse every owned champion (mastery / skin-count / A–Z sort, search), drill down to per-skin and per-chroma include/exclude. Excluded entries never come up, neither in rolls nor in team themes; keep a single skin and the random will lock onto it, exclude everything and you get the base skin. *Reset* clears a champion's choices, *Undo* brings them back. Persists across sessions.
 - **Keep this skin** — a button next to *Reroll* that holds your skin for a single game. While active: no auto-roll, no re-roll, and the owner of any premade you join cannot override your skin. Auto-resets at the end of each played game (a champ-select dodge does **not** disarm it).
 - **Dynamic theming** — borders, glows and ambient animations adapt to the dominant color of whatever chroma is currently equipped.
 - **Animated mascots layer** — Meeps, Poros and Lulu floating in parallax behind the UI.
@@ -72,7 +72,7 @@ The installer is currently unsigned, so Windows SmartScreen shows a warning on f
 In champ select, the *Solo* tab fits without scrolling, down to a 900 × 540 window:
 
 1. **Preview** — splash art of the current skin with its name, its chroma and what just happened, and a glow tinted from the chroma's dominant color.
-2. **Chromas** — the ones you own for this skin, and the button that excludes it from future rolls.
+2. **Chromas** — the ones you own for this skin, and the buttons that exclude this chroma, or the whole skin, from future rolls.
 3. **Actions** — *Reroll*, *Skin only*, *Chroma*, *Keep this skin* and the *Auto-roll* switch.
 
 Between games, it shows your recent skins. The *Premade* tab is where you see your team, copy the invite and pick the team theme (a skin line or a color). There too, the actions stay at the bottom of the window, whatever its size.
@@ -205,7 +205,7 @@ MIT — see [LICENSE](LICENSE).
 ## Quick "how to use"
 
 1. **Launch the LoL Client**, then launch Skin Picker. The app connects automatically.
-2. **Solo:** lock a champion in champ select. Use the *Reroll* buttons or let *Auto-roll* decide. Visit the *Library* tab to curate which skins and chromas the random can pick from per champion, or click *Exclude this skin* under the preview to drop the displayed variant.
+2. **Solo:** lock a champion in champ select. Use the *Reroll* buttons or let *Auto-roll* decide. Visit the *Library* tab to curate which skins and chromas the random can pick from per champion, or click *Exclude this chroma* or *Exclude the whole skin* under the preview.
 3. **Premade:** open the *Premade* tab, create a room and share the code (or invite a friend directly from the friends list). Once everyone has locked in, *Auto-Apply* coordinates the team. As room owner, press *Reroll team* for another shared theme, or click the one you want under *Team theme*.
 4. **Hold your skin:** click *Keep this skin* next to *Reroll* to lock for a single game — others in the room see a small lock next to your name and the team theme skips you. The lock auto-resets when the game ends.
 

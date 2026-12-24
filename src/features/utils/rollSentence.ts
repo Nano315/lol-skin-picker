@@ -26,9 +26,11 @@ export function rollSentence(
     case "applied":
       return "Applied in League";
     case "nothing-to-roll":
-      return skins.length
-        ? `You only own the base skin for ${champion}. Nothing to roll.`
-        : `You don't own a skin for ${champion}. Nothing to roll.`;
+      if (!skins.length)
+        return `You don't own a skin for ${champion}. Nothing to roll.`;
+      return skins.some((s) => s.id % 1000 !== 0)
+        ? `Everything else for ${champion} is excluded, so you get the base skin.`
+        : `You only own the base skin for ${champion}. Nothing to roll.`;
     case "refused": {
       const current = skins.find((s) => s.id === selection.skinId);
       if (!current) return "League refused the change.";

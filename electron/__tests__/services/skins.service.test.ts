@@ -9,6 +9,7 @@ const lol = vi.hoisted(() => ({
   baseOnly: false,
   skinsDown: false,
   refuse: false,
+  chromas: {} as Record<string, number[]>,
   patches: [] as number[],
   skinsAsked: 0,
 }));
@@ -36,7 +37,11 @@ vi.mock("../../utils/lcuFetch", () => ({
         }))
       );
     }
-    if (url.endsWith("/chromas")) return reply([]);
+    if (url.endsWith("/chromas")) {
+      const [skinId] = url.split("/").slice(-2);
+      const ids = lol.chromas[skinId] ?? [];
+      return reply(ids.map((id) => ({ id, owned: true })));
+    }
     // Tout le reste n'existe que pendant la selection.
     if (!lol.inSession) return notFound;
     if (init?.method === "PATCH") {
@@ -70,7 +75,6 @@ vi.mock("../../main/history", () => ({
   addSkinToHistory,
   addChromaToHistory: vi.fn(),
 }));
-vi.mock("../../main/exclusions", () => ({ getExclusions: async () => [] }));
 
 const alias = vi.hoisted(() => ({
   known: true,
@@ -101,6 +105,7 @@ describe("SkinsService", () => {
       baseOnly: false,
       skinsDown: false,
       refuse: false,
+      chromas: {},
       patches: [],
       skinsAsked: 0,
     });
@@ -116,12 +121,13 @@ describe("SkinsService", () => {
     vi.useRealTimers();
   });
 
-  const lock = async (championId: number) => {
+  /** LoL remet le dernier skin porte par ce champion : `remembered`. */
+  const lock = async (championId: number, remembered = championId * 1000) => {
     skins.onPhase("ChampSelect");
     Object.assign(lol, {
       inSession: true,
       champion: championId,
-      selectedSkinId: championId * 1000,
+      selectedSkinId: remembered,
     });
     await vi.advanceTimersByTimeAsync(TICK);
   };
@@ -293,6 +299,70 @@ describe("SkinsService", () => {
       skins.setMatchLock(false);
       expect(seen).toEqual([`kept ${lol.patches[0]}`, `applied ${lol.patches[0]}`]);
       expect(lol.patches).toHaveLength(1);
+    });
+  });
+
+  describe("respecte les exclusions", () => {
+    beforeEach(() => {
+      lol.chromas = { 103001: [103011, 103012, 103013], 103002: [103021] };
+    });
+
+    it("ne met jamais un skin exclu, ni ses chromas, ni un chroma exclu", async () => {
+      skins.setExclusions({ [AHRI]: [103002, 103012] });
+      await lock(AHRI);
+      for (let i = 0; i < 60; i++) {
+        await skins.rerollSkin();
+        await skins.rerollChroma();
+        await skins.rerollSkinOnly();
+      }
+      expect(lol.patches.length).toBeGreaterThan(100);
+      expect([...new Set(lol.patches)].sort()).toEqual([103001, 103011, 103013]);
+    });
+
+    it("change toujours quelque chose, meme avec un seul skin possible", async () => {
+      skins.setExclusions({ [AHRI]: [103002, 103012, 103013] });
+      await lock(AHRI);
+      for (let i = 0; i < 10; i++) await skins.rerollSkin();
+      const repeated = lol.patches.filter((id, i) => id === lol.patches[i - 1]);
+      expect(repeated).toEqual([]);
+    });
+
+    it("met le skin de base quand tout le reste est exclu", async () => {
+      skins.setExclusions({ [AHRI]: [103001, 103002] });
+      await lock(AHRI, 103002);
+      expect(lol.patches).toEqual([103000]);
+      expect(skins.getSelection()).toMatchObject({
+        roll: "nothing-to-roll",
+        skinId: 103000,
+        canRerollChroma: false,
+      });
+    });
+
+    it("n'annonce le skin de base qu'une fois mis", async () => {
+      skins.setExclusions({ [AHRI]: [103001, 103002] });
+      skins.setAutoRoll(false);
+      await lock(AHRI, 103002);
+      expect(skins.getSelection().roll).toBe("paused");
+      lol.refuse = true;
+      await skins.rerollSkin();
+      expect(skins.getSelection().roll).toBe("refused");
+      lol.refuse = false;
+      await skins.rerollSkin();
+      expect(skins.getSelection().roll).toBe("nothing-to-roll");
+    });
+
+    it("dit aussitot quand il n'y a plus d'autre chroma", async () => {
+      skins.setExclusions({ [AHRI]: [103002] });
+      await lock(AHRI);
+      expect(skins.getSelection().canRerollChroma).toBe(true);
+
+      const seen: boolean[] = [];
+      skins.on("selection", (s) => seen.push(s.canRerollChroma));
+      const { chromaId } = skins.getSelection();
+      const others = [103011, 103012, 103013].filter((id) => id !== chromaId);
+      skins.setExclusions({ [AHRI]: [103002, ...others] });
+      // Il reste le skin sans chroma, sauf si c'est deja lui.
+      expect(seen).toEqual([chromaId !== 0]);
     });
   });
 

@@ -34,15 +34,15 @@ const REROLL_BY_KIND: Record<RerollKind, () => Promise<unknown>> = {
 type UseRerollActionOptions = {
   /** L'utilisateur peut-il declencher un reroll maintenant ? */
   canAct: boolean;
-  /** Le skin courant a-t-il des chromas ? Sans eux, "chroma" n'a pas de sens. */
-  hasChromas: boolean;
+  /** Le skin courant a-t-il une autre variante possible ? */
+  canRerollChroma: boolean;
   /** Rafraichissement de la selection apres un reroll reussi. */
   onChanged: () => void | Promise<void>;
 };
 
 export function useRerollAction({
   canAct,
-  hasChromas,
+  canRerollChroma,
   onChanged,
 }: UseRerollActionOptions) {
   const [pending, setPending] = useState<RerollKind | null>(null);
@@ -54,13 +54,13 @@ export function useRerollAction({
   // Les conditions sont relues au declenchement plutot que capturees, ce qui
   // rend `run` stable. Sans ca, le handler clavier de `RerollActions` devrait
   // se reabonner a chaque changement d'etat.
-  const latest = useRef({ canAct, hasChromas, onChanged });
-  latest.current = { canAct, hasChromas, onChanged };
+  const latest = useRef({ canAct, canRerollChroma, onChanged });
+  latest.current = { canAct, canRerollChroma, onChanged };
 
   const run = useCallback(async (kind: RerollKind) => {
     const current = latest.current;
     if (busyRef.current || !current.canAct) return;
-    if (kind === "chroma" && !current.hasChromas) return;
+    if (kind === "chroma" && !current.canRerollChroma) return;
 
     busyRef.current = true;
     setPending(kind);
