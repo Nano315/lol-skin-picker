@@ -379,6 +379,41 @@ export class LcuWatcher extends EventEmitter {
     }
   }
 
+  /**
+   * Players of the League lobby (PUUIDs, the local player included).
+   * Empty outside a lobby, null if the client can't say.
+   */
+  async getLobbyMembers(): Promise<string[] | null> {
+    if (!this.creds) return null;
+
+    const { protocol, port, password } = this.creds;
+    const url = `${protocol}://127.0.0.1:${port}/lol-lobby/v2/lobby/members`;
+    const auth = Buffer.from(`riot:${password}`).toString("base64");
+
+    try {
+      const res = await lcuFetch(url, {
+        headers: { Authorization: `Basic ${auth}` },
+      });
+      if (res.status === 404) return [];
+
+      const data = (await res.json()) as unknown;
+      if (!res.ok || !isArray(data)) {
+        logger.warn("[LCU] Failed to get lobby members", { status: res.status });
+        return null;
+      }
+
+      // Les bots d'une partie perso y ont aussi leur place.
+      return data.flatMap((m) =>
+        isPlainObject(m) && !m.isBot && typeof m.puuid === "string" && m.puuid
+          ? [m.puuid]
+          : []
+      );
+    } catch (error) {
+      logger.error("[LCU] Error fetching lobby members", error);
+      return null;
+    }
+  }
+
   override on(
     event: "status",
     fn: (s: LcuStatus, c?: LockCreds) => void

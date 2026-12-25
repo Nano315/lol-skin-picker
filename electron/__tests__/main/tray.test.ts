@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   packaged: false,
   updaterHandlers: new Map<string, (arg: unknown) => void>(),
   downloadUpdate: vi.fn(async () => {}),
+  displayBalloon: vi.fn(),
 }));
 
 vi.mock("node:module", () => {
@@ -37,6 +38,7 @@ vi.mock("electron", () => {
   class FakeTray {
     setToolTip = vi.fn();
     setContextMenu = vi.fn();
+    displayBalloon = state.displayBalloon;
     on(event: string, cb: () => void) {
       state.trayHandlers.set(event, cb);
     }
@@ -85,6 +87,8 @@ import {
   downloadUpdate,
   getUpdateState,
   setupTray,
+  showInviteNotice,
+  showTrayHint,
   updaterHooks,
 } from "../../main/windows/tray";
 
@@ -112,6 +116,7 @@ function makeWindow(initial: { visible?: boolean; minimized?: boolean } = {}) {
     }),
     focus: vi.fn(),
     maximize: vi.fn(),
+    webContents: { send: vi.fn() },
     on: (event: string, cb: () => void) => {
       const list = listeners.get(event) ?? [];
       list.push(cb);
@@ -196,7 +201,26 @@ describe("tray Show/Hide App", () => {
 
   it("n'ecoute pas le double-clic, qui rebasculerait aussitot la fenetre", () => {
     setupTray(() => makeWindow() as unknown as Electron.BrowserWindow);
-    expect([...state.trayHandlers.keys()]).toEqual(["click"]);
+    expect([...state.trayHandlers.keys()]).toEqual(["click", "balloon-click"]);
+  });
+
+  it("ouvre Premade quand on clique sur une invitation, mais pas sur l'autre bulle", () => {
+    const win = makeWindow({ visible: false });
+    setupTray(() => win as unknown as Electron.BrowserWindow);
+    const clickBalloon = state.trayHandlers.get("balloon-click")!;
+
+    showInviteNotice("Zed");
+    expect(state.displayBalloon).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: "Zed invites you to their room" })
+    );
+    showTrayHint();
+    clickBalloon();
+    expect(win.show).not.toHaveBeenCalled();
+
+    showInviteNotice("Zed");
+    clickBalloon();
+    expect(win.show).toHaveBeenCalledTimes(1);
+    expect(win.webContents.send.mock.calls).toEqual([["open-premade"]]);
   });
 
   it("garde l'action figee avec le libelle si la fenetre se masque seule", () => {

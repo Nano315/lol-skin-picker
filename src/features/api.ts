@@ -14,6 +14,12 @@ export const api = {
   // identity & friends
   getIdentity: () => lcu.getIdentity(),
   getFriends: () => lcu.getFriends() as Promise<LcuFriend[] | null>,
+  getLobbyMembers: () => lcu.getLobbyMembers(),
+
+  // invitations
+  takeJoinCode: () => lcu.takeJoinCode(),
+  notifyInvite: (fromName: string) => lcu.notifyInvite(fromName),
+  onOpenPremade: (cb: () => void): Unsub => asUnsub(lcu.onOpenPremade(cb)),
 
   getChampionName: (championId: number) => lcu.getChampionName(championId),
 

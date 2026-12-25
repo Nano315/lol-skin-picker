@@ -1,10 +1,12 @@
 // src/app/IdentityConnector.tsx
 import { useEffect, useRef, useCallback } from "react";
+import { api } from "@/features/api";
 import { roomsClient } from "@/features/roomsClient";
 import { useLcuIdentity } from "@/features/hooks/useLcuIdentity";
 import { useConnection } from "@/features/hooks/useConnection";
 import { invitationStore, type Invitation } from "@/features/invitations/invitationStore";
 import { presenceStore } from "@/features/presence/presenceStore";
+import { displayName } from "@/features/utils/displayText";
 
 /**
  * Global component that manages identity connection to the rooms server.
@@ -56,6 +58,7 @@ export function IdentityConnector() {
       onFriendOffline: (puuid: string) => {
         presenceStore.removeFriend(puuid);
       },
+      onLobbyMates: (mates) => presenceStore.setLobbyMates(mates),
     });
 
     // Invite callbacks -> invitationStore (Story 4.10: centralized ALL callbacks here)
@@ -70,6 +73,7 @@ export function IdentityConnector() {
         };
 
         invitationStore.addInvitation(invitation);
+        void api.notifyInvite(displayName(fromName));
 
         // Play notification sound if enabled.
         // Audio failures (missing asset, autoplay block, decode error) must stay

@@ -36,21 +36,6 @@ export function useRooms() {
     };
   }, []);
 
-  // Une combinaison appliquee rend les suggestions caduques
-  useEffect(() => roomsClient.onGroupCombo(() => setSuggestedColorsMap({})), []);
-
-  // Handle color suggestions - store both skinId and chromaId
-  const [suggestedColorsMap, setSuggestedColorsMap] = useState<Record<string, { skinId: number; chromaId: number }>>({});
-  useEffect(() => {
-    const unsubscribe = roomsClient.onColorSuggestionReceived(({ memberId, skinId, chromaId }) => {
-      setSuggestedColorsMap((prev) => ({
-        ...prev,
-        [memberId]: { skinId, chromaId },
-      }));
-    });
-    return unsubscribe;
-  }, []);
-
   // Le serveur repond de nouveau : ce message n'est plus vrai.
   const serverStatus = useSocketConnectionStatus();
   useEffect(() => {
@@ -103,11 +88,6 @@ export function useRooms() {
   const canRetry = !!error && RETRYABLE_ERROR_CODES.includes(error.code);
   const retry = useCallback(() => lastRequestRef.current(), []);
 
-  // Clear all pending suggestions
-  const clearSuggestions = useCallback(() => {
-    setSuggestedColorsMap({});
-  }, []);
-
   return {
     room,
     joined,
@@ -118,7 +98,5 @@ export function useRooms() {
     join,
     leave,
     retry,
-    suggestedColorsMap,
-    clearSuggestions,
   };
 }

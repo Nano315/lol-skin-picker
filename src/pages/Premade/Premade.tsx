@@ -1,6 +1,13 @@
 import { useSelection } from "@/features/hooks/useSelection";
 import { useRooms } from "@/features/hooks/useRooms";
-import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import {
+  useState,
+  useMemo,
+  useEffect,
+  useRef,
+  useCallback,
+  useSyncExternalStore,
+} from "react";
 import Header from "@/components/layout/Header";
 import { useConnection } from "@/features/hooks/useConnection";
 import { useGameflow } from "@/features/hooks/useGameflow";
@@ -13,13 +20,15 @@ import { api } from "@/features/api";
 import { roomsClient } from "@/features/roomsClient";
 import { useOwnedSkins } from "@/features/hooks/useOwnedSkins";
 import {
+  sendInvite,
   useReceivedInvites,
   useSentInvites,
 } from "@/features/hooks/useInvitations";
+import { invitationStore } from "@/features/invitations/invitationStore";
 import { findRoomCode, inviteText } from "@/features/premade/invite";
 import { roomPlayers, roomSentence } from "@/features/premade/roomStatus";
 import { teamActionLabel } from "@/features/premade/teamAction";
-import { displayName } from "@/features/utils/displayText";
+import { displayName, listNames } from "@/features/utils/displayText";
 import { ConnectionStatusIndicator } from "@/components/ConnectionStatusIndicator";
 import {
   SyncFlashOverlay,
@@ -34,7 +43,10 @@ import { RoomPlayer } from "@/components/rooms/RoomPlayer";
 import { TeamThemes } from "@/components/rooms/TeamThemes";
 import { useToast } from "@/features/hooks/useToast";
 import { trackSkinergy } from "@/features/analytics/tracker";
-import { useOnlineFriends } from "@/features/hooks/useOnlineFriends";
+import {
+  useLobbyMates,
+  useOnlineFriends,
+} from "@/features/hooks/useOnlineFriends";
 import { OnlineFriendsList } from "@/components/social/OnlineFriendsList";
 import { AnimatePresence } from "framer-motion";
 import {
@@ -55,6 +67,7 @@ import { cn } from "@/lib/utils";
 type RoomDialog =
   | { kind: "invite" }
   | { kind: "leave" }
+  | { kind: "switch"; code: string }
   | { kind: "kick"; member: RoomMember };
 
 export function PremadePage() {
@@ -73,8 +86,6 @@ export function PremadePage() {
     join,
     leave,
     retry,
-    suggestedColorsMap,
-    clearSuggestions,
   } = useRooms();
   const [code, setCode] = useState("");
   const [dialog, setDialog] = useState<RoomDialog | null>(null);
@@ -85,11 +96,6 @@ export function PremadePage() {
   useEffect(() => {
     if (!joined) setDialog(null);
   }, [joined]);
-
-  // Les suggestions ne valent que pour la partie en cours.
-  useEffect(() => {
-    if (phase !== "ChampSelect") clearSuggestions();
-  }, [phase, clearSuggestions]);
 
   // State for sync flash overlay
   const [showSyncFlash, setShowSyncFlash] = useState<string | null>(null);
@@ -107,8 +113,36 @@ export function PremadePage() {
   const summonerName = useSummonerName(status);
   const canUseRooms = isConnected && !!summonerName;
 
+  // Lien d'invitation : la room attend que LoL ait donne le pseudo. Deja dans
+  // une autre, le joueur choisit.
+  const linkedRoom = useSyncExternalStore(
+    invitationStore.subscribe,
+    invitationStore.getLinkedRoom
+  );
+  useEffect(() => {
+    // Lu dans le store : un second passage de l'effet n'y trouve plus rien.
+    const linked = invitationStore.getLinkedRoom();
+    if (!linked || !canUseRooms) return;
+    invitationStore.setLinkedRoom(null);
+    const current = roomsClient.getCurrentRoom()?.code;
+    if (!current) {
+      setCode(linked);
+      void join(linked, summonerName);
+    } else if (current !== linked) {
+      setDialog({ kind: "switch", code: linked });
+    }
+  }, [linkedRoom, canUseRooms, join, summonerName]);
+
   // Online friends (Story 4.4) - consumes global presenceStore
   const { onlineFriends } = useOnlineFriends();
+  const lobbyMates = useLobbyMates();
+  // Le salon LoL d'abord : ceux avec qui il s'apprete a jouer.
+  const friends = [
+    ...lobbyMates,
+    ...onlineFriends.filter(
+      (f) => !lobbyMates.some((mate) => mate.puuid === f.puuid)
+    ),
+  ];
   const invitations = useReceivedInvites();
   const sentInvites = useSentInvites(room?.code);
 
@@ -143,14 +177,35 @@ export function PremadePage() {
     }
   }, [summonerName, canUseRooms, create]);
 
-  const copyInvite = async () => {
+  // L'un d'eux m'invite deja : inutile de proposer une deuxieme room.
+  const lobbyHasRoom = invitations.some((i) =>
+    lobbyMates.some((mate) => mate.puuid === i.fromPuuid)
+  );
+  /** Ceux du salon LoL qui ne sont ni dans la room, ni deja invites. */
+  const uninvited = lobbyHasRoom
+    ? []
+    : lobbyMates.filter(
+        (mate) =>
+          !roomMemberNames.includes(mate.summonerName) &&
+          !sentInvites.some((i) => i.puuid === mate.puuid)
+      );
+  const uninvitedNames = listNames(
+    uninvited.map((mate) => displayName(mate.summonerName))
+  );
+  const inviteLobby = async () => {
     const roomCode = await ensureRoom();
     if (!roomCode) return; // creation refusee : le bandeau dit pourquoi
+    for (const mate of uninvited) sendInvite(mate, roomCode);
+  };
+
+  const copyInvite = async () => {
+    const roomCode = await ensureRoom();
+    if (!roomCode) return;
     try {
       await navigator.clipboard.writeText(inviteText(roomCode));
       showToast({
         type: "success",
-        message: "Invite copied. Paste it to your friend.",
+        message: "Invite link copied. Paste it to your friend.",
       });
     } catch {
       showToast({
@@ -168,7 +223,7 @@ export function PremadePage() {
       disabled={!!pending}
       icon={<Copy className="h-3.5 w-3.5" aria-hidden />}
     >
-      Copy invite
+      Copy invite link
     </Button>
   );
 
@@ -213,10 +268,18 @@ export function PremadePage() {
                     League is <GradientText>starting</GradientText>
                   </>
                 }
-                description="Rooms open as soon as it gives us your summoner name."
+                description={`${
+                  linkedRoom ? "You join your friend's room" : "Rooms open"
+                } as soon as it gives us your summoner name.`}
               />
             ) : (
-              <LeagueClosed next="Then create a room, or join a friend's." />
+              <LeagueClosed
+                next={
+                  linkedRoom
+                    ? "Then you join your friend's room."
+                    : "Then create a room, or join a friend's."
+                }
+              />
             )}
           </main>
         </div>
@@ -239,25 +302,37 @@ export function PremadePage() {
               <GlassCard className="flex h-full flex-col gap-4">
                 <CardHeader
                   title={
-                    <>
-                      Start a <GradientText>new room</GradientText>
-                    </>
+                    uninvited.length ? (
+                      <>
+                        Play with <GradientText>your lobby</GradientText>
+                      </>
+                    ) : (
+                      <>
+                        Start a <GradientText>new room</GradientText>
+                      </>
+                    )
                   }
                 />
                 <p className="m-0 text-sm text-muted">
-                  Create a room, then invite your friends.
+                  {uninvited.length
+                    ? `${uninvitedNames} can join you in one click, without a code.`
+                    : "Create a room, then invite your friends."}
                 </p>
                 <div className="mt-auto">
                   <Button
                     variant="primary"
                     size="lg"
                     className="w-full"
-                    onClick={() => summonerName && create(summonerName)}
+                    onClick={() => void inviteLobby()}
                     disabled={!!pending}
                     loading={pending === "create"}
                     icon={<Plus className="h-5 w-5" aria-hidden />}
                   >
-                    {pending === "create" ? "Creating..." : "Create room"}
+                    {pending === "create"
+                      ? "Creating..."
+                      : uninvited.length
+                        ? "Create room and invite them"
+                        : "Create room"}
                   </Button>
                 </div>
               </GlassCard>
@@ -318,11 +393,11 @@ export function PremadePage() {
             <Reveal delay={0.16} className="md:col-span-2">
               <GlassCard className="flex flex-col gap-4">
                 <CardHeader
-                  title={`Online friends (${onlineFriends.length})`}
+                  title={`Online friends (${friends.length})`}
                   trailing={copyInviteButton}
                 />
                 <OnlineFriendsList
-                  friends={onlineFriends}
+                  friends={friends}
                   ensureRoom={ensureRoom}
                   isLcuConnected={isConnected}
                 />
@@ -438,7 +513,6 @@ export function PremadePage() {
                     />
                   ) : undefined
                 }
-                suggestion={isOwner ? suggestedColorsMap[player.id] : undefined}
                 onKick={
                   isOwner && !player.isSelf
                     ? () => setDialog({ kind: "kick", member })
@@ -460,6 +534,15 @@ export function PremadePage() {
               <span role="status" className="text-muted">
                 {inviteAnswers.join(" · ")}
               </span>
+              {uninvited.length > 0 && (
+                <Button
+                  size="sm"
+                  onClick={() => void inviteLobby()}
+                  title={`Invite ${uninvitedNames}`}
+                >
+                  Invite your lobby ({uninvited.length})
+                </Button>
+              )}
             </li>
           )}
         </ul>
@@ -502,7 +585,7 @@ export function PremadePage() {
             footer={copyInviteButton}
           >
             <OnlineFriendsList
-              friends={onlineFriends}
+              friends={friends}
               currentRoomCode={room.code}
               roomMemberNames={roomMemberNames}
               isLcuConnected={isConnected}
@@ -529,6 +612,30 @@ export function PremadePage() {
               Your friends stay in it
               {isOwner && ", and one of them becomes the room owner"}. You can
               come back with the code {room.code}.
+            </p>
+          </Modal>
+        )}
+        {dialog?.kind === "switch" && (
+          <Modal
+            key="switch"
+            title="Join another room?"
+            icon={<LogOut className="h-4 w-4" aria-hidden />}
+            onClose={closeDialog}
+            footer={
+              <ConfirmButtons
+                cancel="Stay"
+                confirm="Leave and join"
+                onCancel={closeDialog}
+                onConfirm={() => {
+                  void join(dialog.code, summonerName);
+                  closeDialog();
+                }}
+              />
+            }
+          >
+            <p className="m-0">
+              This invite link is for another room. You&apos;ll leave the one
+              you&apos;re in.
             </p>
           </Modal>
         )}

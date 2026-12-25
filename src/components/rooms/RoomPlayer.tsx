@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { UserMinus } from "lucide-react";
 import fallbackSkin from "/fallback-skin.png?url";
-import { Button, ColorDot } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { api } from "@/features/api";
-import { suggestedTheme, wornOption } from "@/features/premade/roomStatus";
-import { roomsClient, type RoomMember } from "@/features/roomsClient";
+import { wornOption } from "@/features/premade/roomStatus";
+import type { RoomMember } from "@/features/roomsClient";
 import { championArtUrl, skinIndexOf } from "@/features/utils/championArt";
 import { colorName, solidColor } from "@/features/utils/colorName";
 import { displayName, displaySkinLineName } from "@/features/utils/displayText";
@@ -16,8 +16,6 @@ type RoomPlayerProps = {
   /** Nom exact du skin : connu seulement pour le joueur de cette fenetre. */
   skinName?: string;
   state?: ReactNode;
-  /** Vue du chef : le theme que ce joueur aimerait. */
-  suggestion?: { skinId: number; chromaId: number };
   /** Vue du chef, sauf sur sa propre ligne. */
   onKick?: () => void;
 };
@@ -28,13 +26,11 @@ export function RoomPlayer({
   player,
   skinName,
   state,
-  suggestion,
   onKick,
 }: RoomPlayerProps) {
   const { championId, championAlias, skinId } = member;
   const championName = useChampionName(championId, championAlias);
   const worn = wornOption(member);
-  const suggested = suggestion && suggestedTheme(member, suggestion);
 
   const detail = [
     skinName ?? championName,
@@ -77,19 +73,6 @@ export function RoomPlayer({
         />
       }
     >
-      {suggested && (
-        <span className="flex shrink-0 items-center gap-2 text-white">
-          {suggested.color && <ColorDot color={suggested.color} />}
-          Suggests {suggested.label}
-          <Button
-            size="sm"
-            onClick={() => roomsClient.applyTheme(suggested, member.id)}
-            aria-label={`Apply ${player.name}'s suggestion`}
-          >
-            Apply
-          </Button>
-        </span>
-      )}
       {onKick && (
         <Button
           variant="ghost"

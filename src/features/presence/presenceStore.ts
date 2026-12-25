@@ -18,6 +18,7 @@ class PresenceStore {
   private _connectionStatus: SocketConnectionStatus = "disconnected";
   // Cached array for useSyncExternalStore (must return stable reference)
   private _cachedFriendsArray: OnlineFriend[] = [];
+  private lobbyMates: OnlineFriend[] = [];
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
@@ -83,8 +84,19 @@ class PresenceStore {
     }
   }
 
+  /** Joueurs du salon LoL qui ont l'app ouverte. */
+  getLobbyMates(): OnlineFriend[] {
+    return this.lobbyMates;
+  }
+
+  setLobbyMates(mates: OnlineFriend[]): void {
+    this.lobbyMates = mates.map((mate) => ({ ...mate, inLobby: true }));
+    this.notify();
+  }
+
   clear(): void {
     this.onlineFriends.clear();
+    this.lobbyMates = [];
     this._isIdentified = false;
     this._connectionStatus = "disconnected";
     this.notify();

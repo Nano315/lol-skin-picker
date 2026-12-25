@@ -3,6 +3,14 @@ import { useSyncExternalStore, useCallback, useRef, useEffect } from "react";
 import { presenceStore } from "../presence/presenceStore";
 import type { LcuFriend } from "../types";
 
+/** Joueurs du salon LoL qui ont l'app ouverte (cf. LobbyConnector). */
+export function useLobbyMates() {
+  return useSyncExternalStore(
+    (callback) => presenceStore.subscribe(callback),
+    () => presenceStore.getLobbyMates()
+  );
+}
+
 /**
  * Hook to access the global online friends state.
  * Consumes the presenceStore via useSyncExternalStore for optimal React integration.

@@ -13,6 +13,8 @@ import type {
   InviteDeclinedPayload,
   RoomInviteClosedPayload,
   InviteFailureReason,
+  LobbyMatesPayload,
+  OnlineFriend,
 } from "./types";
 import { errorText } from "./utils/errorMessages";
 import { redactPuuid, redactName } from "./utils/redact";
@@ -23,7 +25,7 @@ const ROOMS_SERVER_URL = import.meta.env.VITE_ROOMS_SERVER_URL;
 const log = window.log;
 
 // Socket.io Event Versioning
-const CLIENT_VERSION = 4;
+const CLIENT_VERSION = 5;
 
 if (!ROOMS_SERVER_URL) {
   log.warn("[roomsClient] No ROOMS_SERVER_URL configured, requests will fail.");
@@ -65,6 +67,9 @@ export type GroupComboPayload = {
   sourceMemberId?: string;
 };
 
+/** Une couleur ou une gamme de skins, jamais les deux. */
+export type ThemeVote = { color?: string; skinLineId?: number };
+
 export type RoomMember = {
   id: string;
   name: string;
@@ -85,6 +90,8 @@ export type RoomMember = {
   lockedSkin?: boolean;
   /** v4+ : connexion perdue, le joueur peut encore revenir. */
   away?: boolean;
+  /** v5+ : le theme qu'il aimerait pour l'equipe. */
+  vote?: ThemeVote;
 };
 
 /** Raison d'un `room-closed` -> code d'erreur montre au joueur. */
@@ -136,6 +143,13 @@ type InviteCallbacks = {
   onInviteClosed?: (roomCode: string) => void;
 };
 
+type IdentityCallbacks = {
+  onIdentityConfirmed?: (onlineFriends: string[]) => void;
+  onFriendOnline?: (puuid: string, summonerName: string) => void;
+  onFriendOffline?: (puuid: string) => void;
+  onLobbyMates?: (mates: OnlineFriend[]) => void;
+};
+
 class RoomsClient {
   private socket: Socket | null = null;
   private roomId: string | null = null;
@@ -157,8 +171,6 @@ class RoomsClient {
   private toastCallback?: (toast: Toast) => void;
 
   private comboListeners = new Set<(payload: GroupComboPayload) => void>();
-  // Normalized suggestion payload (handles both v1 senderName and v2 memberName)
-  private suggestionListeners = new Set<(payload: { memberId: string; senderName: string; skinId: number; chromaId: number }) => void>();
 
   // --- Identity/Presence System (Story 4.3, 4.8) ---
   private identitySocket: Socket | null = null;
@@ -169,11 +181,9 @@ class RoomsClient {
     summonerName: string;
     friends: string[];
   } | null = null;
-  private identityCallbacks: {
-    onIdentityConfirmed?: (onlineFriends: string[]) => void;
-    onFriendOnline?: (puuid: string, summonerName: string) => void;
-    onFriendOffline?: (puuid: string) => void;
-  } = {};
+  /** Salon LoL du joueur. Le serveur l'oublie a chaque coupure. */
+  private lobby: string[] = [];
+  private identityCallbacks: IdentityCallbacks = {};
 
   // --- Room Invitation System (Story 4.5) ---
   private inviteCallbacks: InviteCallbacks = {};
@@ -244,13 +254,6 @@ class RoomsClient {
     this.comboListeners.add(listener);
     return () => {
       this.comboListeners.delete(listener);
-    };
-  }
-
-  onColorSuggestionReceived(listener: (payload: { memberId: string; senderName: string; skinId: number; chromaId: number }) => void): () => void {
-    this.suggestionListeners.add(listener);
-    return () => {
-      this.suggestionListeners.delete(listener);
     };
   }
 
@@ -370,18 +373,6 @@ class RoomsClient {
       for (const l of this.comboListeners) l(payload);
     });
 
-    this.socket.on("color-suggestion-received", (rawPayload: { version?: number; memberId: string; senderName?: string; memberName?: string; skinId: number; chromaId: number }) => {
-      // Normalize payload: v2 uses memberName, v1 uses senderName
-      const payload = {
-        memberId: rawPayload.memberId,
-        senderName: rawPayload.memberName ?? rawPayload.senderName ?? "Unknown",
-        skinId: rawPayload.skinId,
-        chromaId: rawPayload.chromaId,
-      };
-      log.info("[roomsClient] Received color suggestion", { ...payload, version: rawPayload.version });
-      for (const l of this.suggestionListeners) l(payload);
-    });
-
     this.socket.on("room-closed", (payload: { reason?: string }) => {
       log.warn("[roomsClient] room closed", payload);
       this.endRoom(ROOM_CLOSED_CODES[payload?.reason ?? ""] ?? "ROOM_CLOSED");
@@ -473,7 +464,7 @@ class RoomsClient {
   }
 
   /** Sans `payload`, le serveur choisit un des themes les plus partages. */
-  requestGroupReroll(payload?: { type: "sameColor"; color: string; skinLineId?: number; sourceMemberId?: string }) {
+  requestGroupReroll(payload?: { type: "sameColor"; color: string }) {
     try {
       if (!this.socket || !this.roomId || !this.memberId || !this.memberToken) return;
       this.socket.emit("request-group-reroll", {
@@ -487,74 +478,18 @@ class RoomsClient {
     }
   }
 
-  /** Chef seulement. `sourceMemberId` : le joueur qui l'a suggere, pour le prevenir. */
-  applyTheme(
-    { color, skinLineId }: { color?: string; skinLineId?: number },
-    sourceMemberId?: string
-  ) {
+  /** Chef seulement. */
+  applyTheme({ color, skinLineId }: ThemeVote) {
     if (color) {
-      this.requestGroupReroll({ type: "sameColor", color, sourceMemberId });
+      this.requestGroupReroll({ type: "sameColor", color });
     } else if (skinLineId) {
       this.applySkinLineSynergy(skinLineId);
     }
   }
 
-  /**
-   * Suggests a color to the room owner.
-   * Returns a promise that resolves on success or rejects on failure.
-   */
-  async suggestColor(skinId: number, chromaId: number): Promise<{ success: boolean; error?: string }> {
-    // Validate preconditions
-    if (!this.socket) {
-      log.warn('[roomsClient] suggestColor failed: socket not connected');
-      return { success: false, error: 'Socket not connected' };
-    }
-    if (!this.roomId) {
-      log.warn('[roomsClient] suggestColor failed: not in a room');
-      return { success: false, error: 'Not in a room' };
-    }
-    if (!this.memberId) {
-      log.warn('[roomsClient] suggestColor failed: no member ID');
-      return { success: false, error: 'No member ID' };
-    }
-    if (!this.memberToken) {
-      log.warn('[roomsClient] suggestColor failed: no member token');
-      return { success: false, error: 'No member token' };
-    }
-    if (!this.socket.connected) {
-      log.warn('[roomsClient] suggestColor failed: socket disconnected');
-      return { success: false, error: 'Socket disconnected' };
-    }
-
-    log.info('[roomsClient] Sending color suggestion', { roomId: this.roomId, memberId: this.memberId, skinId, chromaId });
-
-    return new Promise((resolve) => {
-      const timeout = setTimeout(() => {
-        log.warn('[roomsClient] suggestColor timeout - no acknowledgment received');
-        resolve({ success: false, error: 'Request timed out' });
-      }, 5000);
-
-      this.socket!.emit(
-        "suggest-color",
-        {
-          roomId: this.roomId,
-          memberId: this.memberId,
-          memberToken: this.memberToken,
-          skinId,
-          chromaId,
-        },
-        (response: { success: boolean; error?: string }) => {
-          clearTimeout(timeout);
-          if (response?.success) {
-            log.info('[roomsClient] Color suggestion acknowledged by server');
-            resolve({ success: true });
-          } else {
-            log.warn('[roomsClient] Color suggestion failed', response?.error);
-            resolve({ success: false, error: response?.error || 'Unknown error' });
-          }
-        }
-      );
-    });
+  /** Le theme que le joueur aimerait. Sans theme, il retire son vote. */
+  voteTheme({ color, skinLineId }: ThemeVote = {}) {
+    this.send("vote-theme", { color, skinLineId });
   }
 
   // --- Identity/Presence Methods (Story 4.3) ---
@@ -562,11 +497,7 @@ class RoomsClient {
   /**
    * Set callbacks for identity-related events
    */
-  setIdentityCallbacks(callbacks: {
-    onIdentityConfirmed?: (onlineFriends: string[]) => void;
-    onFriendOnline?: (puuid: string, summonerName: string) => void;
-    onFriendOffline?: (puuid: string) => void;
-  }) {
+  setIdentityCallbacks(callbacks: IdentityCallbacks) {
     this.identityCallbacks = callbacks;
   }
 
@@ -618,6 +549,11 @@ class RoomsClient {
     this.identitySocket.on("identity-confirmed", (payload: IdentityConfirmedPayload) => {
       log.info("[roomsClient] Identity confirmed", { onlineFriends: payload.onlineFriends.length });
       this.identityCallbacks.onIdentityConfirmed?.(payload.onlineFriends);
+      this.sendLobby();
+    });
+
+    this.identitySocket.on("lobby-mates", (payload: LobbyMatesPayload) => {
+      this.identityCallbacks.onLobbyMates?.(payload.mates);
     });
 
     this.identitySocket.on("friend-online", (payload: FriendOnlinePayload) => {
@@ -696,8 +632,25 @@ class RoomsClient {
       this.identitySocket = null;
       this.identifiedPuuid = null;
       this.storedIdentity = null;
+      this.lobby = [];
       presenceStore.setConnectionStatus("disconnected");
       log.info("[roomsClient] Identity socket disconnected");
+    }
+  }
+
+  /**
+   * Avec qui le joueur est dans son salon LoL. Le serveur repond par
+   * `lobby-mates` : ceux qui ont l'app ouverte et le citent aussi.
+   */
+  setLobby(puuids: string[]) {
+    if (puuids.join() === this.lobby.join()) return;
+    this.lobby = puuids;
+    this.sendLobby();
+  }
+
+  private sendLobby() {
+    if (this.isIdentified()) {
+      this.identitySocket?.emit("lobby-members", { puuids: this.lobby });
     }
   }
 

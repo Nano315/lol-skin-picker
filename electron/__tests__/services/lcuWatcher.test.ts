@@ -22,6 +22,7 @@ vi.mock("../../logger", () => ({
 }));
 
 import { LcuWatcher } from "../../services/lcuWatcher";
+import { lcuFetch } from "../../utils/lcuFetch";
 
 const VALID_CMD =
   '"C:\\Riot Games\\League of Legends\\LeagueClientUx.exe" --app-port=54321 --remoting-auth-token=abcdefghijklmnop';
@@ -47,6 +48,28 @@ function setScanOutcome(outcome: ScanOutcome) {
     }
   );
 }
+
+it.each([
+  [
+    "les joueurs, sans les bots",
+    200,
+    [{ puuid: "me" }, { puuid: "zed", isBot: false }, { puuid: "bot", isBot: true }, {}],
+    ["me", "zed"],
+  ],
+  ["personne hors d'un salon", 404, { message: "LOBBY_NOT_FOUND" }, []],
+  ["rien si LoL ne repond pas correctement", 500, {}, null],
+])("salon LoL : %s", async (_case, status, body, members) => {
+  const watcher = new LcuWatcher();
+  expect(await watcher.getLobbyMembers()).toBeNull();
+
+  watcher.creds = { protocol: "https", port: "1", password: "x" } as never;
+  vi.mocked(lcuFetch).mockResolvedValue({
+    status,
+    ok: status === 200,
+    json: async () => body,
+  } as never);
+  expect(await watcher.getLobbyMembers()).toEqual(members);
+});
 
 describe("LcuWatcher — tolerance aux scans infructueux", () => {
   let watcher: LcuWatcher;

@@ -19,6 +19,7 @@ import { registerWindowIpc } from "./window.ipc";
 import { registerUpdatesIpc } from "./updates.ipc";
 import { registerWardsIpc } from "./wards.ipc";
 import { registerCompanionIpc } from "./companion.ipc";
+import { registerInvitesIpc } from "./invites.ipc";
 
 export function registerAllIpc(opts: {
   lcu: LcuWatcher;
@@ -32,7 +33,7 @@ export function registerAllIpc(opts: {
 }) {
   registerLcuIpc(opts.lcu);
   // gameflow et skins diffusent a toutes les fenetres (cf. windows/broadcast) :
-  // seul registerWindowIpc a encore besoin de cibler la fenetre principale.
+  // seuls les controles et les invitations ciblent la fenetre principale.
   registerGameflowIpc(opts.gameflow);
   registerSkinsIpc(opts.skins);
   registerMiscIpc(opts.readyCheck);
@@ -46,4 +47,5 @@ export function registerAllIpc(opts: {
   registerUpdatesIpc();
   registerWardsIpc(opts.wards);
   registerCompanionIpc();
+  registerInvitesIpc(opts.gameflow, opts.getWin);
 }

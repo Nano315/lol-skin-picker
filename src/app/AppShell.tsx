@@ -6,6 +6,7 @@ import MascotsLayer from "@/components/overlays/MascotsLayer";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { RoomsClientConnector } from "./RoomsClientConnector";
 import { IdentityConnector } from "./IdentityConnector";
+import { LobbyConnector } from "./LobbyConnector";
 import { MatchLockSyncConnector } from "./MatchLockSyncConnector";
 import { MatchLockBridge } from "@/features/matchLock/MatchLockBridge";
 import { CompanionBridgeConnector } from "./CompanionBridgeConnector";
@@ -78,6 +79,7 @@ export default function AppShell() {
       </AnimatePresence>
       <RoomsClientConnector />
       <IdentityConnector />
+      <LobbyConnector />
       {/* Synchro de la room. Ici et pas dans /premade : elle doit survivre a la
           navigation, sinon changer de page coupe silencieusement le joueur de
           son equipe. */}

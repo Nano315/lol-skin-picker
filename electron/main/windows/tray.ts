@@ -15,6 +15,9 @@ const require = createRequire(import.meta.url);
 
 let tray: Tray | null = null;
 
+/** La derniere bulle annonce une invitation : cliquer dessus ouvre la page Premade. */
+let inviteNotice = false;
+
 // Etat partage entre les evenements electron-updater et les actions utilisateur.
 //   manualCheckInFlight  : un click tray "Check for Updates" est en cours (on
 //                          pilote tout a la main, on court-circuite le flux auto)
@@ -567,6 +570,11 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
   };
 
   tray.on("click", toggleWindow);
+  tray.on("balloon-click", () => {
+    if (!inviteNotice) return;
+    showWindow();
+    getWin()?.webContents.send("open-premade");
+  });
   refreshTrayMenu();
 
   // Le menu etait construit une seule fois, au demarrage : son libelle restait
@@ -585,9 +593,22 @@ export function setupTray(getWin: () => Electron.BrowserWindow | null) {
 
 /** Premiere fermeture par la croix : dire que l'app tourne encore, et comment la quitter. */
 export function showTrayHint(): void {
+  inviteNotice = false;
   tray?.displayBalloon({
     title: "Skin Picker",
     content: "Still running here. Right-click, then Quit, to close it.",
+  });
+}
+
+/** Invitation recue pendant que l'app est derriere LoL. */
+export function showInviteNotice(fromName: string): void {
+  inviteNotice = true;
+  tray?.displayBalloon({
+    title: `${fromName} invites you to their room`,
+    content: "Click here to join them in Skin Picker.",
+    // L'app joue deja le sien, que le joueur peut couper.
+    noSound: true,
+    respectQuietTime: true,
   });
 }
 

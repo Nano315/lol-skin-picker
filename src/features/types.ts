@@ -65,6 +65,13 @@ export type FriendOfflinePayload = {
 export type OnlineFriend = {
   puuid: string;
   summonerName: string;
+  /** Il est dans le salon LoL du joueur, ami LoL ou non. */
+  inLobby?: boolean;
+};
+
+// Payload for 'lobby-mates' event (S->C)
+export type LobbyMatesPayload = {
+  mates: OnlineFriend[];
 };
 
 // --- Room Invitation Types (Story 4.5) ---

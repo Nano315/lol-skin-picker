@@ -2,9 +2,14 @@ import type {
   GroupSkinOption,
   RoomMember,
   RoomState,
+  ThemeVote,
 } from "@/features/roomsClient";
 import { colorName } from "@/features/utils/colorName";
-import { displayName, displaySkinLineName } from "@/features/utils/displayText";
+import {
+  displayName,
+  displaySkinLineName,
+  listNames,
+} from "@/features/utils/displayText";
 
 /**
  * Ou en est l'equipe : qui on attend, et quels themes elle peut partager. La
@@ -12,7 +17,7 @@ import { displayName, displaySkinLineName } from "@/features/utils/displayText";
  */
 
 /** Une gamme de skins (`skinLineId`) ou une couleur de chroma (`color`). */
-export type TeamTheme = {
+export type TeamTheme = ThemeVote & {
   key: string;
   label: string;
   /** Joueurs qui peuvent le porter. */
@@ -21,8 +26,10 @@ export type TeamTheme = {
   mine: boolean;
   /** Applique a l'equipe en ce moment. */
   active: boolean;
-  skinLineId?: number;
-  color?: string;
+  /** Pseudos de ceux qui le demandent. */
+  voters: string[];
+  /** Le joueur de cette fenetre en fait partie. */
+  voted: boolean;
 };
 
 /**
@@ -79,13 +86,18 @@ export function wornOption(member: RoomMember): GroupSkinOption | undefined {
 
 /** Tous les themes que la room peut partager, le plus partage d'abord. */
 export function teamThemes(
-  { synergy, activeSynergy }: RoomState,
+  { members, synergy, activeSynergy }: RoomState,
   selfId: string | null
 ): TeamTheme[] {
-  const shared = (ids: string[]) => ({
-    count: ids.length,
-    mine: !!selfId && ids.includes(selfId),
-  });
+  const players = (ids: string[], isVote: (vote: ThemeVote) => boolean) => {
+    const voters = members.filter((m) => m.vote && isVote(m.vote));
+    return {
+      count: ids.length,
+      mine: !!selfId && ids.includes(selfId),
+      voters: voters.map((m) => (m.id === selfId ? "you" : displayName(m.name))),
+      voted: voters.some((m) => m.id === selfId),
+    };
+  };
   return [
     ...(synergy?.skinLines ?? []).map((s) => ({
       key: `line-${s.skinLineId}`,
@@ -94,7 +106,7 @@ export function teamThemes(
       active:
         activeSynergy?.type === "skinLine" &&
         activeSynergy.skinLineId === s.skinLineId,
-      ...shared(s.members),
+      ...players(s.members, (vote) => vote.skinLineId === s.skinLineId),
     })),
     ...(synergy?.colors ?? []).map((s) => ({
       key: s.color,
@@ -102,36 +114,17 @@ export function teamThemes(
       color: s.color,
       active:
         activeSynergy?.type === "sameColor" && activeSynergy.color === s.color,
-      ...shared(s.members),
+      ...players(s.members, (vote) => vote.color === s.color),
     })),
     // Tri stable : a egalite, les gammes restent devant, comme pour le serveur.
   ].sort((a, b) => b.count - a.count);
 }
 
-/** Theme que designe la suggestion d'un joueur : un chroma vaut sa couleur, un skin seul sa gamme. */
-export function suggestedTheme(
-  member: RoomMember,
-  { skinId, chromaId }: { skinId: number; chromaId: number }
-): Pick<TeamTheme, "label" | "color" | "skinLineId"> | null {
-  const option = member.options?.find(
-    (o) => o.skinId === skinId && o.chromaId === chromaId
-  );
-  if (chromaId) {
-    if (!option?.auraColor) return null;
-    return { label: colorName(option.auraColor), color: option.auraColor };
-  }
-  if (!option?.skinLineId) return null;
-  return {
-    label: displaySkinLineName(option.skinLineName),
-    skinLineId: option.skinLineId,
-  };
-}
-
 function names(members: RoomMember[], selfId: string | null): string {
   if (members.length > 2) return `${members.length} players`;
-  return members
-    .map((m) => (m.id === selfId ? "you" : displayName(m.name)))
-    .join(" and ");
+  return listNames(
+    members.map((m) => (m.id === selfId ? "you" : displayName(m.name)))
+  );
 }
 
 /** Ce que l'equipe attend, ou ce qui vient de se passer. */

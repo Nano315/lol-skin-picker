@@ -50,6 +50,7 @@ import {
   checkForUpdates as checkForUpdatesPinned,
 } from "./windows/tray";
 import { setOpenAtLogin, startedHidden } from "./openAtLogin";
+import { initJoinLinks, receiveJoinLink } from "./joinLink";
 import { loadSettings, saveSettings } from "./settings";
 import { initTelemetry, track } from "./telemetry";
 import path from "node:path";
@@ -327,7 +328,12 @@ if (!gotTheLock) {
   logger.warn("[App] Deuxieme instance detectee, fermeture de l'app");
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  initJoinLinks();
+
+  app.on("second-instance", (_event, argv) => {
+    // Avant la fenetre : la room se rejoint meme quand celle-ci reste masquee.
+    receiveJoinLink(argv);
+
     // Relancer le raccourci ramene la fenetre, meme rangee par la croix ou avec
     // LoL ferme. En partie, ou pendant une draft avec le sidecar, elle attend
     // la fin.

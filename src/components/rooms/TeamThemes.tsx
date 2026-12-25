@@ -1,17 +1,20 @@
 import { useState } from "react";
-import { Check, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, ThumbsUp } from "lucide-react";
 import { Button, Chip, ColorDot } from "@/components/ui";
-import { useToast } from "@/features/hooks/useToast";
 import { teamThemes, type TeamTheme } from "@/features/premade/roomStatus";
 import { roomsClient, type RoomState } from "@/features/roomsClient";
-import { displayName } from "@/features/utils/displayText";
+import { displayName, listNames } from "@/features/utils/displayText";
+import { cn } from "@/lib/utils";
 
 /** Au-dela, "More" : la liste doit tenir sur une ligne dans la plus petite fenetre. */
 const SHOWN = 4;
 
+/** Celui qui est applique, puis les plus demandes : a garder sous les yeux. */
+const weight = (theme: TeamTheme) => (theme.active ? 99 : theme.voters.length);
+
 /**
  * Themes que l'equipe peut partager, le plus partage d'abord. Un clic du chef
- * l'applique ; un clic d'un autre joueur le lui suggere.
+ * l'applique ; un clic d'un autre joueur vote pour lui.
  */
 export function TeamThemes({
   room,
@@ -20,9 +23,7 @@ export function TeamThemes({
   room: RoomState;
   selfId: string | null;
 }) {
-  const { showToast } = useToast();
   const [expanded, setExpanded] = useState(false);
-  const [suggesting, setSuggesting] = useState<string | null>(null);
 
   const isOwner = room.ownerId === selfId;
   const owner = displayName(room.members.find((m) => m.id === room.ownerId)?.name);
@@ -31,33 +32,16 @@ export function TeamThemes({
 
   let shown = themes;
   if (!expanded && hidden > 0) {
-    shown = themes.slice(0, SHOWN);
-    // Le theme applique reste visible, meme moins partage que les premiers.
-    const active = themes.find((t) => t.active);
-    if (active && !shown.includes(active)) shown[SHOWN - 1] = active;
+    const kept = [...themes]
+      .sort((a, b) => weight(b) - weight(a))
+      .slice(0, SHOWN);
+    shown = themes.filter((t) => kept.includes(t));
   }
 
-  const suggest = async (theme: TeamTheme) => {
-    // Une suggestion designe un skin du joueur (cf. `suggestedTheme`).
-    const option = room.members
-      .find((m) => m.id === selfId)
-      ?.options?.find((o) =>
-        theme.color
-          ? o.auraColor === theme.color
-          : o.skinLineId === theme.skinLineId && !o.chromaId
-      );
-    if (!option) return;
-    setSuggesting(theme.key);
-    const { success } = await roomsClient.suggestColor(
-      option.skinId,
-      option.chromaId
-    );
-    setSuggesting(null);
-    showToast(
-      success
-        ? { type: "success", message: `${owner} sees your suggestion: ${theme.label}.` }
-        : { type: "error", message: "Your suggestion didn't get through. Try again." }
-    );
+  const action = (theme: TeamTheme) => {
+    if (isOwner) return `Give everyone ${theme.label}`;
+    if (!theme.mine) return "You don't own a skin for this theme";
+    return theme.voted ? "Take your vote back" : `Vote for ${theme.label}`;
   };
 
   return (
@@ -65,7 +49,7 @@ export function TeamThemes({
       <p className="m-0 text-sm text-muted">
         <span className="mr-3 font-semibold text-white">Team theme</span>
         {!isOwner
-          ? `${owner} picks the theme. Click one to suggest it.`
+          ? `Click the one you'd like. ${owner} sees the votes and decides.`
           : themes.some((t) => t.active)
             ? "Click another one to change it for everyone."
             : "The best match is applied once everyone is ready."}
@@ -84,29 +68,39 @@ export function TeamThemes({
           <Chip
             key={theme.key}
             tone={theme.active ? "active" : "neutral"}
-            aria-pressed={theme.active}
-            disabled={!isOwner && (!theme.mine || suggesting !== null)}
+            aria-pressed={isOwner ? theme.active : theme.voted}
+            disabled={!isOwner && !theme.mine}
             title={
-              isOwner
-                ? `Give everyone ${theme.label}`
-                : theme.mine
-                  ? `Suggest it to ${owner}`
-                  : "You don't own a skin for this theme"
+              theme.voters.length
+                ? `${action(theme)}. Voted by ${listNames(theme.voters)}.`
+                : action(theme)
             }
             onClick={() =>
-              isOwner ? roomsClient.applyTheme(theme) : void suggest(theme)
+              isOwner
+                ? roomsClient.applyTheme(theme)
+                : roomsClient.voteTheme(theme.voted ? undefined : theme)
             }
           >
-            {suggesting === theme.key ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            ) : (
-              theme.active && <Check className="h-4 w-4" aria-hidden />
-            )}
+            {theme.active && <Check className="h-4 w-4" aria-hidden />}
             {theme.color && <ColorDot color={theme.color} />}
             {theme.label}
             <span className={theme.active ? undefined : "text-muted"}>
               {theme.count} of {room.members.length}
             </span>
+            {theme.voters.length > 0 && (
+              <span className="flex items-center gap-1 font-semibold text-accent-light">
+                <ThumbsUp
+                  className={cn("h-4 w-4", theme.voted && "fill-current")}
+                  aria-hidden
+                />
+                <span aria-hidden>{theme.voters.length}</span>
+                <span className="sr-only">
+                  {theme.voters.length > 1
+                    ? `${theme.voters.length} votes`
+                    : "1 vote"}
+                </span>
+              </span>
+            )}
           </Chip>
         ))}
         {hidden > 0 && (

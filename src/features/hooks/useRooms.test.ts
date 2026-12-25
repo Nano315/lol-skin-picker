@@ -9,8 +9,6 @@ vi.mock('../roomsClient', () => ({
   roomsClient: {
     subscribe: vi.fn(),
     onError: vi.fn(),
-    onGroupCombo: vi.fn(),
-    onColorSuggestionReceived: vi.fn(),
     isJoined: vi.fn(),
     connect: vi.fn(),
     createRoom: vi.fn(),
@@ -31,8 +29,6 @@ describe('useRooms', () => {
     // Default mock implementations
     vi.mocked(roomsClient.subscribe).mockReturnValue(() => {});
     vi.mocked(roomsClient.onError).mockReturnValue(() => {});
-    vi.mocked(roomsClient.onGroupCombo).mockReturnValue(() => {});
-    vi.mocked(roomsClient.onColorSuggestionReceived).mockReturnValue(() => {});
   });
 
   it('should have a null room, no error, and not be loading initially', () => {

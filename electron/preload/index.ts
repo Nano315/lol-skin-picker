@@ -23,6 +23,19 @@ const api = {
   /* Identity & Friends */
   getIdentity: () => ipcRenderer.invoke("lcu:getIdentity") as Promise<LcuIdentity | null>,
   getFriends: () => ipcRenderer.invoke("lcu:getFriends") as Promise<LcuFriend[] | null>,
+  getLobbyMembers: () =>
+    ipcRenderer.invoke("lcu:getLobbyMembers") as Promise<string[] | null>,
+
+  /* Invitations */
+  takeJoinCode: () =>
+    ipcRenderer.invoke("invites:take-join-code") as Promise<string | null>,
+  notifyInvite: (fromName: string) =>
+    ipcRenderer.invoke("invites:notify", fromName) as Promise<void>,
+  onOpenPremade: (cb: () => void) => {
+    const listener = () => cb();
+    ipcRenderer.on("open-premade", listener);
+    return () => ipcRenderer.removeListener("open-premade", listener);
+  },
 
   /* Skin Lines (Story 6.1) */
   getSkinLine: (skinId: number) => ipcRenderer.invoke("lcu:getSkinLine", skinId) as Promise<SkinLineInfo | null>,

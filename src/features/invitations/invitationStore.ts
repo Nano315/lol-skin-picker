@@ -51,6 +51,8 @@ class InvitationStore {
   private invitations: Invitation[] = [];
   private sent: SentInvite[] = [];
   private cooldowns = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Room d'un lien d'invitation, tant que le joueur n'a pas pu y entrer. */
+  private linkedRoom: string | null = null;
   private listeners = new Set<Listener>();
 
   private notify() {
@@ -68,6 +70,13 @@ class InvitationStore {
   getInvitations = (): Invitation[] => this.invitations;
 
   getSent = (): SentInvite[] => this.sent;
+
+  getLinkedRoom = (): string | null => this.linkedRoom;
+
+  setLinkedRoom(roomCode: string | null): void {
+    this.linkedRoom = roomCode;
+    this.notify();
+  }
 
   // --- Invitations recues ---
 

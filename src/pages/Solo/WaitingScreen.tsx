@@ -7,6 +7,7 @@ import { LeagueClosed } from "@/components/empty/LeagueClosed";
 import LastPicks from "@/components/skin/LastPicks";
 import SkinPreview from "@/components/skin/SkinPreview";
 import { Button, GlassCard, GradientText } from "@/components/ui";
+import { useLobbyMates } from "@/features/hooks/useOnlineFriends";
 import {
   useGlobalRecentSkins,
   type RecentSkin,
@@ -25,6 +26,7 @@ export default function WaitingScreen({
 }: WaitingScreenProps) {
   const navigate = useNavigate();
   const { skins, firstUse } = useGlobalRecentSkins();
+  const lobbyMates = useLobbyMates();
   const [picked, setPicked] = useState<RecentSkin | null>(null);
   const shown = picked ?? skins[0];
 
@@ -38,7 +40,7 @@ export default function WaitingScreen({
       onClick={() => navigate("/premade")}
       icon={<Users className="h-4 w-4" aria-hidden />}
     >
-      Play with friends
+      {lobbyMates.length ? "Play with your lobby" : "Play with friends"}
     </Button>
   );
 

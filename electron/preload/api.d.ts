@@ -15,6 +15,16 @@ declare global {
       // Identity & Friends
       getIdentity: () => Promise<LcuIdentity | null>;
       getFriends: () => Promise<LcuFriend[] | null>;
+      /** Salon LoL, joueur compris. Vide hors d'un salon, `null` si LoL ne repond pas. */
+      getLobbyMembers: () => Promise<string[] | null>;
+
+      // Invitations
+      /** Room du dernier lien d'invitation clique, donnee une seule fois. */
+      takeJoinCode: () => Promise<string | null>;
+      /** Notification Windows, sauf en partie ou si l'app est deja devant. */
+      notifyInvite: (fromName: string) => Promise<void>;
+      /** Lien d'invitation ou notification clique. */
+      onOpenPremade: (cb: () => void) => Unsub;
 
       // Skin Lines (Story 6.1)
       getSkinLine: (skinId: number) => Promise<SkinLineInfo | null>;

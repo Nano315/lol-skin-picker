@@ -1,10 +1,12 @@
 // src/app/InvitationHandler.tsx
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { InvitationCard } from "@/components/social/InvitationCard";
+import { api } from "@/features/api";
 import { useGameflow } from "@/features/hooks/useGameflow";
 import { useReceivedInvites } from "@/features/hooks/useInvitations";
+import { invitationStore } from "@/features/invitations/invitationStore";
 
 /** Ensuite, la pastille de l'onglet Premade suffit. */
 const FLOAT_MS = 30_000;
@@ -14,6 +16,7 @@ const FLOAT_MS = 30_000;
  * pendant la selection des champions, ni sur la page Premade, qui les liste.
  */
 export function InvitationHandler() {
+  const navigate = useNavigate();
   const invitations = useReceivedInvites();
   const onPremade = useLocation().pathname === "/premade";
   const inChampSelect = useGameflow() === "ChampSelect";
@@ -33,6 +36,17 @@ export function InvitationHandler() {
     );
     return () => clearTimeout(timer);
   }, [isNew, receivedAt, inChampSelect, onPremade]);
+
+  // Lien d'invitation ou notification clique : la suite est sur Premade.
+  useEffect(() => {
+    const open = async (clicked: boolean) => {
+      const roomCode = await api.takeJoinCode();
+      if (roomCode) invitationStore.setLinkedRoom(roomCode);
+      if (roomCode || clicked) navigate("/premade");
+    };
+    void open(false);
+    return api.onOpenPremade(() => void open(true));
+  }, [navigate]);
 
   return (
     // Toujours la, meme vide : un lecteur d'ecran n'annonce que ce qui arrive

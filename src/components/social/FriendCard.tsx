@@ -74,7 +74,9 @@ export function FriendCard({
           </p>
           {/* Toujours la : un lecteur d'ecran annonce la reponse a son arrivee. */}
           <p role="status" className="m-0 text-xs text-muted">
-            {!isAlreadyInRoom && invite && inviteAnswer(invite)}
+            {!isAlreadyInRoom &&
+              ((invite && inviteAnswer(invite)) ||
+                (friend.inLobby && "In your League lobby"))}
           </p>
         </div>
       </div>

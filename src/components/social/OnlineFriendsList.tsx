@@ -45,7 +45,8 @@ export function OnlineFriendsList({
   if (friends.length === 0) {
     return (
       <p className="m-0 px-4 py-6 text-center text-sm text-muted">
-        None of your friends have Skin Picker open. Send them an invite.
+        None of your friends have Skin Picker open. Send them your invite
+        link.
       </p>
     );
   }

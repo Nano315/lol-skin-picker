@@ -17,6 +17,8 @@ export function registerLcuIpc(lcu: LcuWatcher) {
     return lcu.getFriends();
   });
 
+  ipcMain.handle("lcu:getLobbyMembers", () => lcu.getLobbyMembers());
+
   // Skin Lines (Story 6.1). `initialize()` ne fait attendre que le tout premier
   // telechargement : repondre "aucune gamme" avant sa fin priverait la room de
   // ses themes.

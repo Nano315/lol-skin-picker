@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   roomPlayers,
   roomSentence,
-  suggestedTheme,
   teamThemes,
 } from "@/features/premade/roomStatus";
 import type {
@@ -12,7 +11,6 @@ import type {
 } from "@/features/roomsClient";
 
 const BLUE = "rgba(39,84,204,0.5)";
-const RED = "rgba(211,53,40,0.5)";
 const SPIRIT = { skinLineId: 1, skinLineName: "Spirit Blossom" };
 
 const base: GroupSkinOption = { skinId: 10, chromaId: 0, auraColor: null, ...SPIRIT };
@@ -136,17 +134,19 @@ it("classe les themes par joueurs, les gammes devant a egalite, et allume l'appl
   ]);
 });
 
-it("retrouve le theme que designe une suggestion", () => {
-  const zed = player("zed", {
-    options: [base, blue, plain, { skinId: 30, chromaId: 31, auraColor: RED }],
-  });
-  const suggested = (skinId: number, chromaId: number) =>
-    suggestedTheme(zed, { skinId, chromaId });
-
-  expect(suggested(10, 11)).toEqual({ label: "Blue", color: BLUE });
-  expect(suggested(30, 31)).toEqual({ label: "Red", color: RED });
-  expect(suggested(10, 0)).toEqual({ label: "Spirit Blossom", skinLineId: 1 });
-  // Ni gamme ni couleur, ou un skin qu'il n'a pas : rien a appliquer.
-  expect(suggested(20, 0)).toBeNull();
-  expect(suggested(99, 98)).toBeNull();
+it("dit qui demande chaque theme", () => {
+  const members = [
+    player("me", { vote: { skinLineId: 1 } }),
+    player("zed", { vote: { color: BLUE } }),
+    player("kira", { vote: { skinLineId: 1 } }),
+  ];
+  const all = ["me", "zed", "kira"];
+  expect(
+    teamThemes(room(members, { synergy: themes(all, all) }), "me").map(
+      ({ label, voters, voted }) => ({ label, voters, voted })
+    )
+  ).toEqual([
+    { label: "Spirit Blossom", voters: ["you", "Kira"], voted: true },
+    { label: "Blue", voters: ["Zed"], voted: false },
+  ]);
 });

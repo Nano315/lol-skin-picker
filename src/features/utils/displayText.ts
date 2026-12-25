@@ -41,6 +41,12 @@ export function displaySkinLineName(value: unknown, fallback = "Skin line"): str
   return truncateForDisplay(value, MAX_DISPLAY_SKIN_LINE, fallback);
 }
 
+/** "Zed, Kira and Lux" */
+export function listNames(names: string[]): string {
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 /** Points de maitrise abreges : 1 234 567 → "1.2M pts". */
 export function formatMastery(points: number): string {
   if (points <= 0) return "0 pts";

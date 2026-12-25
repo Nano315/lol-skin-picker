@@ -36,18 +36,15 @@ export function RoomSyncConnector() {
           });
         }
 
-        const mine = !!combo.sourceMemberId && combo.sourceMemberId === selfId;
         // La page Premade l'ecrit deja, avec le nombre de joueurs assortis.
-        if (!mine && window.location.hash === "#/premade") return;
+        if (window.location.hash === "#/premade") return;
         const theme =
           combo.type === "skinLine"
             ? displaySkinLineName(combo.skinLineName)
             : colorName(combo.color ?? "");
         showToast({
-          type: mine ? "success" : "info",
-          message: mine
-            ? `Your suggestion was accepted. Team theme: ${theme}`
-            : `Team theme: ${theme}`,
+          type: "info",
+          message: `Team theme: ${theme}`,
           duration: 3000,
         });
       }),
